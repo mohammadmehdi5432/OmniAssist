@@ -1,6 +1,5 @@
 package com.omnassist.app
 
-import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ClipData
@@ -30,12 +29,6 @@ class OmniAccessibilityService : AccessibilityService() {
         fun isConnected(): Boolean = instance != null
     }
 
-    private val buttonCallback =
-        object : AccessibilityButtonController.AccessibilityButtonCallback() {
-            override fun onClicked(controller: AccessibilityButtonController) {
-                openWithSelection()
-            }
-        }
 
     override fun onServiceConnected() {
         instance = this
@@ -44,7 +37,6 @@ class OmniAccessibilityService : AccessibilityService() {
                 AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON or
                 AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
-        accessibilityButtonController.registerAccessibilityButtonCallback(buttonCallback)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -52,9 +44,6 @@ class OmniAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        runCatching {
-            accessibilityButtonController.unregisterAccessibilityButtonCallback(buttonCallback)
-        }
         if (instance === this) instance = null
         super.onDestroy()
     }

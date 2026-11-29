@@ -13,6 +13,7 @@ class ShareAssistActivity : ComponentActivity() {
             readonly = true,
             processTextResult = false,
             enableAccessibilityReplace = false,
+            allowClipboardPrefillAfterFocus = true,
         )
     }
 }

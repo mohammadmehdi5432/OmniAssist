@@ -14,6 +14,7 @@ class ProcessTextActivity : ComponentActivity() {
             readonly = readonly,
             processTextResult = true,
             enableAccessibilityReplace = false,
+            allowClipboardPrefillAfterFocus = false,
         )
     }
 }

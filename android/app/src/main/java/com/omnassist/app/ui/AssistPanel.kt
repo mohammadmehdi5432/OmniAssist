@@ -60,6 +60,8 @@ fun AssistOverlay(
     readonly: Boolean,
     settings: AssistSettings,
     api: AssistApi,
+    onTextChanged: (String) -> Unit,
+    onTextChanged: (String) -> Unit,
     onReplace: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -88,6 +90,7 @@ fun AssistOverlay(
                 readonly = readonly,
                 settings = settings,
                 api = api,
+                onTextChanged = onTextChanged,
                 onReplace = onReplace,
                 onDismiss = onDismiss,
             )
@@ -101,6 +104,8 @@ private fun AssistPanelContent(
     readonly: Boolean,
     settings: AssistSettings,
     api: AssistApi,
+    onTextChanged: (String) -> Unit,
+    onTextChanged: (String) -> Unit,
     onReplace: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -108,6 +113,7 @@ private fun AssistPanelContent(
     val context = LocalContext.current
 
     var tab by remember { mutableStateOf(AssistAction.TRANSLATE) }
+    var inputText by remember(selectedText) { mutableStateOf(selectedText) }
     var result by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -123,6 +129,10 @@ private fun AssistPanelContent(
     }
 
     fun run(action: AssistAction) {
+        if (inputText.isBlank()) {
+            error = context.getString(R.string.err_no_input)
+            return
+        }
         scope.launch {
             loading = true
             error = null
@@ -131,7 +141,7 @@ private fun AssistPanelContent(
                 val res = api.assist(
                     settings,
                     action,
-                    selectedText,
+                    inputText,
                     question.takeIf { action == AssistAction.ASK },
                 )
             ) {
@@ -149,7 +159,7 @@ private fun AssistPanelContent(
     }
 
     LaunchedEffect(Unit) {
-        if (!autoRan && settings.apiKeys.isNotEmpty()) {
+        if (!autoRan && settings.apiKeys.isNotEmpty() && selectedText.isNotBlank()) {
             autoRan = true
             run(AssistAction.TRANSLATE)
         } else if (settings.apiKeys.isEmpty()) {
@@ -187,14 +197,17 @@ private fun AssistPanelContent(
 
         Spacer(Modifier.height(12.dp))
 
-        Text(
-            text = selectedText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        OutlinedTextField(
+            value = inputText,
+            onValueChange = {
+                inputText = it
+                onTextChanged(it)
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 88.dp)
-                .verticalScroll(rememberScrollState()),
+                .heightIn(min = 72.dp, max = 140.dp),
+            minLines = 2,
+            label = { Text(stringResource(R.string.input_text_label)) },
         )
 
         Spacer(Modifier.height(12.dp))
@@ -297,7 +310,7 @@ private fun AssistPanelContent(
         ) {
             OutlinedButton(
                 onClick = {
-                    copyText(context, result.ifBlank { selectedText })
+                    copyText(context, result.ifBlank { inputText })
                     Toast.makeText(context, context.getString(R.string.copied), Toast.LENGTH_SHORT).show()
                 },
                 enabled = result.isNotBlank() || selectedText.isNotBlank(),
@@ -315,7 +328,7 @@ private fun AssistPanelContent(
                 }
             } else {
                 Button(
-                    onClick = { shareText(context, result.ifBlank { selectedText }) },
+                    onClick = { shareText(context, result.ifBlank { inputText }) },
                     enabled = result.isNotBlank(),
                     modifier = Modifier.weight(1f),
                 ) {

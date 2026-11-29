@@ -64,6 +64,8 @@
     <string name="edge_channel_desc">برای زنده ماندن تریگر در اپ‌های چت</string>
     <string name="edge_notification_title">نوار OmniAssist فعاله</string>
     <string name="edge_notification_text">در اپ‌های چت روی نوار لبه بزن</string>
+    <string name="input_text_label">متن ورودی / پیست‌شده</string>
+    <string name="err_no_input">متنی پیدا نشد. خودت تایپ کن یا پیست کن.</string>
 </resources>
 
 

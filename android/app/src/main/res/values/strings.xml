@@ -65,6 +65,8 @@
     <string name="edge_channel_desc">Keeps edge trigger alive across chat apps</string>
     <string name="edge_notification_title">OmniAssist edge is on</string>
     <string name="edge_notification_text">Tap edge handle in chat apps to open OmniAssist</string>
+    <string name="input_text_label">Input / pasted text</string>
+    <string name="err_no_input">No text detected. Type or paste your text.</string>
 </resources>
 
 

@@ -9,11 +9,12 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.omnassist.app.EdgeAssistActivity
 import com.omnassist.app.OmniAccessibilityService
@@ -32,7 +33,6 @@ class EdgeHandleService : Service() {
 
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val view = View(this).apply {
-            // Highly visible test style per request.
             setBackgroundColor(0xFF1E63FF.toInt())
             contentDescription = "OmniAssist Edge Handle"
             alpha = 0.85f
@@ -63,7 +63,6 @@ class EdgeHandleService : Service() {
                     moved = false
                     true
                 }
-
                 MotionEvent.ACTION_MOVE -> {
                     val dy = (event.rawY - downY).toInt()
                     if (kotlin.math.abs(dy) > 8) moved = true
@@ -71,12 +70,13 @@ class EdgeHandleService : Service() {
                     runCatching { wm.updateViewLayout(view, p) }
                     true
                 }
-
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) launchAssistFromTrigger()
+                    if (!moved) {
+                        pulse(view)
+                        launchAssistFromTrigger()
+                    }
                     true
                 }
-
                 else -> false
             }
         }
@@ -94,13 +94,20 @@ class EdgeHandleService : Service() {
     }
 
     private fun launchAssistFromTrigger() {
+        // Never cancel launch if text is empty; activity will read clipboard after focus.
         val inputText = OmniAccessibilityService.captureEditableTextOrSelection()
-        val text = if (inputText.isNotBlank()) inputText else EdgeAssistActivity.clipboardText(this)
-        if (text.isBlank()) {
-            Toast.makeText(this, getString(R.string.a11y_no_selection), Toast.LENGTH_SHORT).show()
-            return
+        EdgeAssistActivity.start(this, inputText)
+    }
+
+    private fun pulse(view: View) {
+        val vib = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        if (Build.VERSION.SDK_INT >= 26) {
+            vib.vibrate(VibrationEffect.createOneShot(16, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION") vib.vibrate(16)
         }
-        EdgeAssistActivity.start(this, text)
+        view.alpha = 1f
+        view.postDelayed({ view.alpha = 0.85f }, 120)
     }
 
     private fun startAsForeground() {
@@ -141,18 +148,13 @@ class EdgeHandleService : Service() {
         private const val CHANNEL_ID = "omnassist_edge"
         private const val NOTIFICATION_ID = 7741
 
-        @Volatile
-        private var running = false
-
+        @Volatile private var running = false
         fun isRunning(): Boolean = running
 
         fun start(context: Context) {
             val i = Intent(context, EdgeHandleService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(i)
-            } else {
-                context.startService(i)
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(i)
+            else context.startService(i)
         }
 
         fun stop(context: Context) {
@@ -162,6 +164,5 @@ class EdgeHandleService : Service() {
 }
 
 private object ServiceInfoCompat {
-    // android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE (API34)
     const val SPECIAL_USE = 1 shl 30
 }
