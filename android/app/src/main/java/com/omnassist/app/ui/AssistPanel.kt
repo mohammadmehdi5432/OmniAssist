@@ -245,6 +245,24 @@ private fun AssistPanelContent(
                     .heightIn(min = 72.dp, max = 140.dp),
                 minLines = 2,
                 label = { Text(stringResource(R.string.input_text_label)) },
+                trailingIcon = {
+                    if (inputText.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                inputText = ""
+                                onTextChanged("")
+                                result = ""
+                                error = null
+                                setExpanded(false)
+                            },
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = stringResource(R.string.clear_input),
+                            )
+                        }
+                    }
+                },
             )
 
             Spacer(Modifier.height(12.dp))

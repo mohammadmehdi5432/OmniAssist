@@ -53,6 +53,7 @@
     <string name="put_in_chat">填入聊天</string>
     <string name="share">分享</string>
     <string name="close">关闭</string>
+    <string name="clear_input">清空文字</string>
     <string name="expand">全屏</string>
     <string name="collapse">收起</string>
     <string name="copied">已复制</string>

@@ -21,6 +21,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.text.Editable
+import android.text.TextWatcher
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -176,14 +178,32 @@ class EdgeHandleService : Service() {
         val btnReplace = root.findViewById<Button>(R.id.btn_replace)
         val btnClose = root.findViewById<ImageButton>(R.id.btn_close)
         val expandBtn = root.findViewById<ImageButton>(R.id.btn_expand)
+        val btnClearInput = root.findViewById<ImageButton>(R.id.btn_clear_input)
 
         root.setOnClickListener { dismissPanel() }
         card.setOnClickListener { /* block dismiss */ }
+
+        fun syncClearVisibility() {
+            btnClearInput.visibility =
+                if (input.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        }
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = syncClearVisibility()
+        })
+        btnClearInput.setOnClickListener {
+            input.setText("")
+            panelResult?.text = ""
+            autoTranslateStarted = false
+            input.requestFocus()
+        }
 
         if (initialText.isNotBlank()) {
             input.setText(initialText)
             input.setSelection(initialText.length)
         }
+        syncClearVisibility()
 
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,

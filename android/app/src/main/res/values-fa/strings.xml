@@ -53,6 +53,7 @@
     <string name="put_in_chat">بگذار تو چت</string>
     <string name="share">اشتراک</string>
     <string name="close">بستن</string>
+    <string name="clear_input">پاک کردن متن</string>
     <string name="expand">تمام‌صفحه</string>
     <string name="collapse">کوچک کن</string>
     <string name="copied">کپی شد</string>
