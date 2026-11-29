@@ -60,13 +60,19 @@ Optional env in `backend/.env`:
 
 ## Android
 
-1. Open `android/` in **Android Studio**
-2. Sync Gradle → Run on a phone
-3. Settings already default to `http://141.11.45.43:8787`
-4. Paste your Gemini API key → Save
-5. Select text in any app → **OmniAssist**
+### Download APK (no Android Studio needed)
 
-Or build APK via GitHub Actions (`.github/workflows/android.yml`) and download the artifact / Releases.
+Latest build: **[OmniAssist 0.1.0 APK](https://github.com/mohammadmehdi5432/OmniAssist/releases/tag/v0.1.0)**
+
+1. Download `OmniAssist-0.1.0-debug.apk` from [Releases](https://github.com/mohammadmehdi5432/OmniAssist/releases)
+2. Install on your phone (allow unknown sources)
+3. Open **OmniAssist** → paste your Gemini API key → Save  
+   (proxy defaults to `http://141.11.45.43:8787`)
+4. Select text in any app → **OmniAssist**
+
+### Build from source
+
+Open `android/` in Android Studio, or let GitHub Actions (`.github/workflows/android.yml`) produce the APK.
 
 **Note:** some chat apps hide the system menu on received bubbles — double-tap to select, or work from the compose box / after Copy.
 
