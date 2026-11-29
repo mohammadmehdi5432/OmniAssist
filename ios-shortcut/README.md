@@ -34,10 +34,10 @@ Then every iPhone user installs with one tap.
 3. OmniAssist proxy (default):
 
 ```text
-http://141.11.45.43:8787
+https://omnilingo.torobpulse.ir
 ```
 
-> Prefer HTTPS later (Cloudflare / Caddy). HTTP works on many networks; some carriers/Wi‑Fi block cleartext — then use your own HTTPS frontend to the same proxy.
+> Always use **HTTPS**. Do not point Shortcuts at a raw `http://IP:port`.
 
 ---
 

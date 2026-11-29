@@ -3,7 +3,7 @@
 Same contract as the Android app. Base URL (default):
 
 ```text
-http://141.11.45.43:8787
+https://omnilingo.torobpulse.ir
 ```
 
 ## Health
@@ -58,7 +58,7 @@ Errors: HTTP 401 missing key · 422 validation · 429/502 Gemini/provider issues
 ### Translate → English
 
 ```bash
-curl -s http://141.11.45.43:8787/v1/assist \
+curl -s https://omnilingo.torobpulse.ir/v1/assist \
   -H "Content-Type: application/json" \
   -H "X-Gemini-API-Key: YOUR_KEY" \
   -d @templates/translate_en.json
@@ -67,7 +67,7 @@ curl -s http://141.11.45.43:8787/v1/assist \
 ### Explain in Persian
 
 ```bash
-curl -s http://141.11.45.43:8787/v1/assist \
+curl -s https://omnilingo.torobpulse.ir/v1/assist \
   -H "Content-Type: application/json" \
   -H "X-Gemini-API-Key: YOUR_KEY" \
   -d @templates/explain_fa.json
@@ -76,7 +76,7 @@ curl -s http://141.11.45.43:8787/v1/assist \
 ### Ask
 
 ```bash
-curl -s http://141.11.45.43:8787/v1/assist \
+curl -s https://omnilingo.torobpulse.ir/v1/assist \
   -H "Content-Type: application/json" \
   -H "X-Gemini-API-Key: YOUR_KEY" \
   -d @templates/ask.json

@@ -5,7 +5,7 @@ Use this when you have built the Shortcut from [`BUILD.md`](BUILD.md) and want t
 ## Before exporting
 
 - [ ] Shortcut name is **OmniAssist**
-- [ ] `proxy_url` defaults to `http://141.11.45.43:8787/v1/assist`
+- [ ] `proxy_url` defaults to `https://omnilingo.torobpulse.ir/v1/assist`
 - [ ] `gemini_api_key` is **empty** or marked Ask Each Time — **do not ship your personal key in the iCloud link**
 - [ ] Menu has at least: Translate / Explain / Reply EN / Ask
 - [ ] Result is copied to clipboard + shown on screen

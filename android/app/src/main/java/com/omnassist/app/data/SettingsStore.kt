@@ -80,7 +80,7 @@ class SettingsStore(context: Context) {
 
     companion object {
         /** Hardcoded proxy — not shown in UI. */
-        const val PROXY_URL = "http://141.11.45.43:8787"
+        const val PROXY_URL = "https://omnilingo.torobpulse.ir"
 
         private const val PREFS = "omnassist_settings"
         private const val KEY_SERVER = "server_url"

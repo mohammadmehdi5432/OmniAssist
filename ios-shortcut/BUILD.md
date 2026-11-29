@@ -12,7 +12,7 @@ Add **Dictionary** named `Config` with keys:
 
 | Key | Example value |
 |---|---|
-| `proxy_url` | `http://141.11.45.43:8787/v1/assist` |
+| `proxy_url` | `https://omnilingo.torobpulse.ir/v1/assist` |
 | `gemini_api_key` | `AIza...` (your key) |
 | `source_lang` | `auto` |
 | `target_lang` | `English` |

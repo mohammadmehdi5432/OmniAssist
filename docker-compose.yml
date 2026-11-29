@@ -6,8 +6,8 @@ services:
     env_file:
       - ./backend/.env
     ports:
-      # Public bind so phones can hit the VPS IP; put nginx/TLS in front when you have a domain.
-      - "8787:8088"
+      # Localhost only — public access via https://omnilingo.torobpulse.ir (nginx TLS).
+      - "127.0.0.1:8787:8088"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
