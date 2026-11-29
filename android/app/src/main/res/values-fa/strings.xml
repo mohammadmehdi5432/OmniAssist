@@ -67,6 +67,8 @@
     <string name="input_text_label">متن ورودی / پیست‌شده</string>
     <string name="err_no_input">متنی پیدا نشد. خودت تایپ کن یا پیست کن.</string>
     <string name="reply_en">پاسخ انگلیسی</string>
+    <string name="keys_ready">%1$d کلید آماده است</string>
+    <string name="keys_missing">کلیدی نیست — OmniAssist را باز کن، کلید بگذار و Save بزن</string>
 </resources>
 
 

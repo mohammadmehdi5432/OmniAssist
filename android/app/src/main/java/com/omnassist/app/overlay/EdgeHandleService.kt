@@ -8,25 +8,26 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
+import android.view.ContextThemeWrapper
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.omnassist.app.OmniAccessibilityService
+import com.omnassist.app.OmniAssistApp
 import com.omnassist.app.R
 import com.omnassist.app.data.SettingsStore
 import com.omnassist.app.network.AssistAction
@@ -49,6 +50,7 @@ class EdgeHandleService : Service() {
     private var panelRoot: View? = null
     private var panelInput: EditText? = null
     private var panelResult: TextView? = null
+    private var panelSubtitle: TextView? = null
     private var panelProgress: ProgressBar? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -63,7 +65,7 @@ class EdgeHandleService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        store = SettingsStore(this)
+        store = (application as? OmniAssistApp)?.settings ?: SettingsStore(applicationContext)
         api = AssistApi()
         runCatching { startAsForeground() }
             .onFailure { Log.e(TAG, "startForeground failed", it) }
@@ -74,9 +76,9 @@ class EdgeHandleService : Service() {
 
     private fun attachHandle() {
         val view = View(this).apply {
-            setBackgroundColor(0xFF1E63FF.toInt())
+            setBackgroundColor(0xFF2F6FED.toInt())
             contentDescription = "OmniAssist Edge Handle"
-            alpha = 0.85f
+            alpha = 0.9f
         }
 
         val p = WindowManager.LayoutParams(
@@ -137,76 +139,33 @@ class EdgeHandleService : Service() {
 
     private fun showPanel(initialText: String) {
         if (panelRoot != null) {
+            if (initialText.isNotBlank()) panelInput?.setText(initialText)
+            refreshKeyStatus()
             panelInput?.requestFocus()
             return
         }
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0x8A000000.toInt())
-            setOnClickListener { dismissPanel() }
+        val themed = ContextThemeWrapper(this, R.style.Theme_OmniAssist)
+        val root = LayoutInflater.from(themed).inflate(R.layout.overlay_panel, null)
+        val card = root.findViewById<View>(R.id.overlay_card)
+        val input = root.findViewById<EditText>(R.id.overlay_input)
+        val result = root.findViewById<TextView>(R.id.overlay_result)
+        val subtitle = root.findViewById<TextView>(R.id.overlay_subtitle)
+        val progress = root.findViewById<ProgressBar>(R.id.overlay_progress)
+        val btnTranslate = root.findViewById<Button>(R.id.btn_translate)
+        val btnExplain = root.findViewById<Button>(R.id.btn_explain)
+        val btnReply = root.findViewById<Button>(R.id.btn_reply)
+        val btnCopy = root.findViewById<Button>(R.id.btn_copy)
+        val btnReplace = root.findViewById<Button>(R.id.btn_replace)
+        val btnClose = root.findViewById<Button>(R.id.btn_close)
+
+        root.setOnClickListener { dismissPanel() }
+        card.setOnClickListener { /* block dismiss */ }
+
+        if (initialText.isNotBlank()) {
+            input.setText(initialText)
+            input.setSelection(initialText.length)
         }
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { }
-        }
-
-        val title = TextView(this).apply {
-            text = getString(R.string.app_name)
-            textSize = 18f
-            setTextColor(Color.BLACK)
-        }
-
-        val input = EditText(this).apply {
-            hint = getString(R.string.input_text_label)
-            setText(initialText)
-            minLines = 2
-        }
-
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-
-        val btnTranslate = Button(this).apply { text = getString(R.string.action_translate) }
-        val btnExplain = Button(this).apply { text = getString(R.string.action_explain) }
-        val btnReply = Button(this).apply { text = getString(R.string.reply_en) }
-
-        actions.addView(btnTranslate, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        actions.addView(btnExplain, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        actions.addView(btnReply, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-        val progress = ProgressBar(this).apply { visibility = View.GONE }
-
-        val result = TextView(this).apply {
-            textSize = 16f
-            setTextColor(Color.BLACK)
-            setPadding(0, dp(8), 0, dp(8))
-        }
-
-        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val btnCopy = Button(this).apply { text = getString(R.string.copy) }
-        val btnReplace = Button(this).apply { text = getString(R.string.replace) }
-        val btnClose = Button(this).apply { text = getString(R.string.close) }
-
-        footer.addView(btnCopy, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        footer.addView(btnReplace, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        footer.addView(btnClose, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-        card.addView(title)
-        card.addView(input)
-        card.addView(actions)
-        card.addView(progress)
-        card.addView(result)
-        card.addView(footer)
-
-        val spacer = View(this)
-        root.addView(spacer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -216,6 +175,7 @@ class EdgeHandleService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.BOTTOM
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
 
         runCatching { wm.addView(root, lp) }
@@ -227,7 +187,9 @@ class EdgeHandleService : Service() {
         panelRoot = root
         panelInput = input
         panelResult = result
+        panelSubtitle = subtitle
         panelProgress = progress
+        refreshKeyStatus()
 
         if (input.text.isNullOrBlank()) {
             root.postDelayed({
@@ -235,12 +197,17 @@ class EdgeHandleService : Service() {
                 val clip = clipboardText(this)
                 if (clip.isNotBlank() && input.text.isNullOrBlank()) {
                     input.setText(clip)
+                    input.setSelection(clip.length)
                 }
             }, 150)
         }
 
-        btnTranslate.setOnClickListener { runAssist(input.text.toString(), AssistAction.TRANSLATE, null) }
-        btnExplain.setOnClickListener { runAssist(input.text.toString(), AssistAction.EXPLAIN, null) }
+        btnTranslate.setOnClickListener {
+            runAssist(input.text.toString(), AssistAction.TRANSLATE, null)
+        }
+        btnExplain.setOnClickListener {
+            runAssist(input.text.toString(), AssistAction.EXPLAIN, null)
+        }
         btnReply.setOnClickListener { runReplyEnglish(input.text.toString()) }
         btnCopy.setOnClickListener {
             val out = result.text?.toString().orEmpty()
@@ -263,18 +230,49 @@ class EdgeHandleService : Service() {
         btnClose.setOnClickListener { dismissPanel() }
     }
 
+    private fun refreshKeyStatus() {
+        val settings = store.read()
+        val count = settings.apiKeys.size
+        panelSubtitle?.text = if (count == 0) {
+            getString(R.string.keys_missing)
+        } else {
+            getString(R.string.keys_ready, count)
+        }
+        if (count == 0) {
+            panelResult?.text = getString(R.string.err_no_keys)
+        }
+    }
+
+    private fun mapError(code: String): String = when (code) {
+        "NO_KEYS" -> getString(R.string.err_no_keys)
+        "EMPTY" -> getString(R.string.err_empty)
+        "FAILED" -> getString(R.string.err_failed)
+        else -> code
+    }
+
     private fun runReplyEnglish(text: String) {
         val t = text.trim()
         if (t.isBlank()) {
             panelResult?.text = getString(R.string.err_no_input)
             return
         }
-        val settings = store.read().copy(targetLang = "English", sourceLang = "Persian")
+        val base = store.read()
+        if (base.apiKeys.isEmpty()) {
+            panelResult?.text = getString(R.string.err_no_keys)
+            refreshKeyStatus()
+            return
+        }
+        val settings = base.copy(explainLang = "English", targetLang = "English")
+        val question =
+            "Write a natural English reply to this chat message. " +
+                "Output ONLY the ready-to-send English reply (no quotes, no explanation). " +
+                "Tone: ${settings.tone}."
         panelProgress?.visibility = View.VISIBLE
+        panelResult?.text = ""
         scope.launch {
-            when (val res = api.assist(settings, AssistAction.TRANSLATE, t, null)) {
+            when (val res = api.assist(settings, AssistAction.ASK, t, question)) {
                 is AssistResult.Ok -> panelResult?.text = res.text
-                is AssistResult.Err -> panelResult?.text = res.message
+                is AssistResult.Err -> panelResult?.text = mapError(res.message)
             }
             panelProgress?.visibility = View.GONE
         }
@@ -287,11 +285,17 @@ class EdgeHandleService : Service() {
             return
         }
         val settings = store.read()
+        if (settings.apiKeys.isEmpty()) {
+            panelResult?.text = getString(R.string.err_no_keys)
+            refreshKeyStatus()
+            return
+        }
         panelProgress?.visibility = View.VISIBLE
+        panelResult?.text = ""
         scope.launch {
             when (val res = api.assist(settings, action, t, question)) {
                 is AssistResult.Ok -> panelResult?.text = res.text
-                is AssistResult.Err -> panelResult?.text = res.message
+                is AssistResult.Err -> panelResult?.text = mapError(res.message)
             }
             panelProgress?.visibility = View.GONE
         }
@@ -302,6 +306,7 @@ class EdgeHandleService : Service() {
         panelRoot = null
         panelInput = null
         panelResult = null
+        panelSubtitle = null
         panelProgress = null
     }
 
@@ -325,7 +330,7 @@ class EdgeHandleService : Service() {
         }.onFailure { Log.w(TAG, "haptic failed", it) }
 
         view.alpha = 1f
-        view.postDelayed({ view.alpha = 0.85f }, 120)
+        view.postDelayed({ view.alpha = 0.9f }, 120)
     }
 
     private fun startAsForeground() {

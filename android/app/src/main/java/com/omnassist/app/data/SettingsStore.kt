@@ -30,8 +30,9 @@ data class AssistSettings(
 }
 
 class SettingsStore(context: Context) {
+    // Always use applicationContext so Activity / Service / Application share one prefs file.
     private val prefs: SharedPreferences =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun read(): AssistSettings {
         val migrated = prefs.getString(KEY_API_KEYS, null)
@@ -53,6 +54,7 @@ class SettingsStore(context: Context) {
     }
 
     fun save(settings: AssistSettings) {
+        // commit() so EdgeHandleService sees keys immediately after Save.
         prefs.edit()
             .putString(KEY_API_KEYS, settings.apiKeys.joinToString("\n"))
             .remove(KEY_API_LEGACY)
@@ -63,11 +65,11 @@ class SettingsStore(context: Context) {
             .putString(KEY_TONE, settings.tone.trim())
             .putString(KEY_UI_LOCALE, settings.uiLocale.tag)
             .putBoolean(KEY_EDGE_ENABLED, settings.edgeEnabled)
-            .apply()
+            .commit()
     }
 
     fun setEdgeEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_EDGE_ENABLED, enabled).apply()
+        prefs.edit().putBoolean(KEY_EDGE_ENABLED, enabled).commit()
     }
 
     companion object {

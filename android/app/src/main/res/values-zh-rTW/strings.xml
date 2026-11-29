@@ -51,6 +51,8 @@
     <string name="accessibility_description">OmniAssist 會讀取你選取的文字以便翻譯或解釋。僅在點輔助使用按鈕／捷徑時運作。</string>
     <string name="a11y_no_selection">請先選取文字，再點輔助使用按鈕。</string>
     <string name="reply_en">英文回覆</string>
+    <string name="keys_ready">已就緒 %1$d 組 API 金鑰</string>
+    <string name="keys_missing">沒有金鑰 — 打開 OmniAssist，新增金鑰並儲存</string>
 </resources>
 
 
