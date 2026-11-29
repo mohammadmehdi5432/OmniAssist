@@ -21,3 +21,5 @@ android/**/.cxx/
 # OS
 .DS_Store
 Thumbs.db
+android/keystore/*.jks
+android/keystore/*.keystore

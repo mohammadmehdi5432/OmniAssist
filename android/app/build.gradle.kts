@@ -12,17 +12,25 @@ android {
         applicationId = "com.omnassist.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.4.5"
+        versionCode = 12
+        versionName = "0.4.6"
         resourceConfigurations += listOf("en", "fa", "zh-rCN", "zh-rTW")
     }
 
+    val keystoreFilePath =
+        System.getenv("KEYSTORE_FILE")
+            ?: "../keystore/omnassist.jks"
+
+    val keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+    val keyAliasEnv = System.getenv("KEY_ALIAS") ?: ""
+    val keyPasswordEnv = System.getenv("KEY_PASSWORD") ?: ""
+
     signingConfigs {
         create("stable") {
-            storeFile = file("../keystore/omnassist.jks")
-            storePassword = "omnassist123"
-            keyAlias = "omnassist"
-            keyPassword = "omnassist123"
+            storeFile = file(keystoreFilePath)
+            storePassword = keystorePassword
+            keyAlias = keyAliasEnv
+            keyPassword = keyPasswordEnv
         }
     }
 
