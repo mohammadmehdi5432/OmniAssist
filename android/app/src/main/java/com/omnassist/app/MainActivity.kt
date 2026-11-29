@@ -367,7 +367,10 @@ class MainActivity : ComponentActivity() {
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
         ) ?: return false
         val splitter = TextUtils.SimpleStringSplitter(':').apply { setString(enabled) }
-        return splitter.asSequence().any { it.equals(expected, ignoreCase = true) }
+        for (item in splitter) {
+            if (item.equals(expected, ignoreCase = true)) return true
+        }
+        return false
     }
 }
 
