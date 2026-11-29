@@ -4,6 +4,8 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:fontFamily">@font/yekanbakh</item>
+        <item name="fontFamily">@font/yekanbakh</item>
     </style>
 
     <!-- Used ONLY by PROCESS_TEXT / Share host. Keep parent as framework translucent

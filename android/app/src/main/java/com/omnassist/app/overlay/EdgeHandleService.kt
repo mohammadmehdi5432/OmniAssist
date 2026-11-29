@@ -19,11 +19,15 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -51,10 +55,14 @@ class EdgeHandleService : Service() {
 
     private var handle: View? = null
     private var panelRoot: View? = null
+    private var panelCard: LinearLayout? = null
     private var panelInput: EditText? = null
     private var panelResult: TextView? = null
+    private var panelResultScroll: ScrollView? = null
     private var panelProgress: ProgressBar? = null
+    private var btnExpand: ImageButton? = null
     private var autoTranslateStarted = false
+    private var panelExpanded = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -153,11 +161,13 @@ class EdgeHandleService : Service() {
         }
 
         autoTranslateStarted = false
+        panelExpanded = false
         val themed = ContextThemeWrapper(this, R.style.Theme_OmniAssist)
         val root = LayoutInflater.from(themed).inflate(R.layout.overlay_panel, null)
-        val card = root.findViewById<View>(R.id.overlay_card)
+        val card = root.findViewById<LinearLayout>(R.id.overlay_card)
         val input = root.findViewById<EditText>(R.id.overlay_input)
         val result = root.findViewById<TextView>(R.id.overlay_result)
+        val resultScroll = root.findViewById<ScrollView>(R.id.overlay_result_scroll)
         val progress = root.findViewById<ProgressBar>(R.id.overlay_progress)
         val btnTranslate = root.findViewById<Button>(R.id.btn_translate)
         val btnExplain = root.findViewById<Button>(R.id.btn_explain)
@@ -165,6 +175,7 @@ class EdgeHandleService : Service() {
         val btnCopy = root.findViewById<Button>(R.id.btn_copy)
         val btnReplace = root.findViewById<Button>(R.id.btn_replace)
         val btnClose = root.findViewById<ImageButton>(R.id.btn_close)
+        val expandBtn = root.findViewById<ImageButton>(R.id.btn_expand)
 
         root.setOnClickListener { dismissPanel() }
         card.setOnClickListener { /* block dismiss */ }
@@ -192,9 +203,14 @@ class EdgeHandleService : Service() {
             }
 
         panelRoot = root
+        panelCard = card
         panelInput = input
         panelResult = result
+        panelResultScroll = resultScroll
         panelProgress = progress
+        btnExpand = expandBtn
+
+        expandBtn.setOnClickListener { setPanelExpanded(!panelExpanded) }
 
         if (input.text.isNullOrBlank()) {
             root.postDelayed({
@@ -214,7 +230,12 @@ class EdgeHandleService : Service() {
             runAssist(input.text.toString(), AssistAction.TRANSLATE, renderMarkdown = false)
         }
         btnExplain.setOnClickListener {
-            runAssist(input.text.toString(), AssistAction.EXPLAIN, renderMarkdown = true)
+            runAssist(
+                input.text.toString(),
+                AssistAction.EXPLAIN,
+                renderMarkdown = true,
+                afterOk = { setPanelExpanded(true) },
+            )
         }
         btnReply.setOnClickListener {
             // User writes their own reply; detect source, translate to English only.
@@ -284,6 +305,7 @@ class EdgeHandleService : Service() {
         action: AssistAction,
         settingsOverride: ((AssistSettings) -> AssistSettings)? = null,
         renderMarkdown: Boolean,
+        afterOk: (() -> Unit)? = null,
     ) {
         val t = text.trim()
         if (t.isBlank()) {
@@ -300,20 +322,65 @@ class EdgeHandleService : Service() {
         setResultPlain("")
         scope.launch {
             when (val res = api.assist(settings, action, t, null)) {
-                is AssistResult.Ok -> setResultContent(res.text, renderMarkdown)
+                is AssistResult.Ok -> {
+                    setResultContent(res.text, renderMarkdown)
+                    afterOk?.invoke()
+                }
                 is AssistResult.Err -> setResultPlain(mapError(res.message))
             }
             panelProgress?.visibility = View.GONE
         }
     }
 
+    private fun setPanelExpanded(expanded: Boolean) {
+        val card = panelCard ?: return
+        val scroll = panelResultScroll ?: return
+        val input = panelInput
+        panelExpanded = expanded
+
+        val cardLp = (card.layoutParams as? FrameLayout.LayoutParams)
+            ?: FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            )
+        if (expanded) {
+            cardLp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            cardLp.gravity = Gravity.BOTTOM
+            input?.visibility = View.GONE
+            scroll.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            )
+            btnExpand?.setImageResource(R.drawable.ic_collapse)
+            btnExpand?.contentDescription = getString(R.string.collapse)
+        } else {
+            cardLp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            cardLp.gravity = Gravity.BOTTOM
+            input?.visibility = View.VISIBLE
+            scroll.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(160),
+            )
+            btnExpand?.setImageResource(R.drawable.ic_expand)
+            btnExpand?.contentDescription = getString(R.string.expand)
+        }
+        card.layoutParams = cardLp
+        card.requestLayout()
+    }
+
     private fun dismissPanel() {
         panelRoot?.let { runCatching { wm.removeView(it) } }
         panelRoot = null
+        panelCard = null
         panelInput = null
         panelResult = null
+        panelResultScroll = null
         panelProgress = null
+        btnExpand = null
         autoTranslateStarted = false
+        panelExpanded = false
     }
 
     override fun onDestroy() {

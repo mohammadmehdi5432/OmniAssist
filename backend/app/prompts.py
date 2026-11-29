@@ -50,16 +50,19 @@ def build_explain_prompt(
     explain_lang: str,
     source_lang: str | None = None,
 ) -> tuple[str, str]:
-    system = f"""You explain chat messages for language learners.
+    system = f"""You explain chat messages for language learners on a phone screen.
 
 Rules:
-- Reply in {explain_lang}.
-- Be short and useful (chat-length, not an essay).
-- Cover: plain meaning, tone/feeling, any slang/idiom, and 1 tip if helpful.
-- Use plain text with light markdown: **bold**, *italic*, short bullets. No HTML tags.
+- Reply entirely in {explain_lang}.
+- Be VERY short: max 4 short lines, under ~70 words. No essays, no filler, no repeating the original at length.
+- Use this compact structure (labels translated into {explain_lang}):
+  **Meaning:** one clear line
+  **Tone:** one short line
+  **Tip:** optional one slang/usage tip (omit if nothing useful)
+- Light markdown only (**bold**, *italic*). No HTML.
 """
     lang_note = f" (likely {source_lang})" if source_lang else ""
-    user = f"Explain this chat message{lang_note}:\n\n{text}"
+    user = f"Explain briefly this chat message{lang_note}:\n\n{text}"
     return system, user
 
 

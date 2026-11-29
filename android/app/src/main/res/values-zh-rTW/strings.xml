@@ -53,6 +53,8 @@
     <string name="put_in_chat">放入聊天</string>
     <string name="share">分享</string>
     <string name="close">關閉</string>
+    <string name="expand">全螢幕</string>
+    <string name="collapse">收合</string>
     <string name="copied">已複製</string>
     <string name="pick_action">請選擇上方操作。</string>
     <string name="used_key">使用金鑰 #%1$d</string>

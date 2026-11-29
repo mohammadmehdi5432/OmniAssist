@@ -82,11 +82,16 @@ import com.omnassist.app.data.AppLocale
 import com.omnassist.app.data.AssistSettings
 import com.omnassist.app.data.LANGUAGE_OPTIONS
 import com.omnassist.app.data.TONE_OPTIONS
+import com.omnassist.app.data.appLocaleFlagRes
+import com.omnassist.app.data.languageFlagRes
 import com.omnassist.app.data.languageLabelRes
 import com.omnassist.app.data.toneLabelRes
 import com.omnassist.app.overlay.EdgeHandleService
 import com.omnassist.app.ui.theme.OmniAssistTheme
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 
 class MainActivity : AppCompatActivity() {
     private var awaitingOverlayGrant: Boolean = false
@@ -499,23 +504,23 @@ private fun StatusLine(label: String, ok: Boolean) {
 @Composable
 private fun LocalePicker(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
     val items = listOf(
-        Triple(AppLocale.ENGLISH, "🇬🇧", stringResource(R.string.locale_en)),
-        Triple(AppLocale.PERSIAN, "🇮🇷", stringResource(R.string.locale_fa)),
-        Triple(AppLocale.ZH_HANS, "🇨🇳", stringResource(R.string.locale_zh_hans)),
-        Triple(AppLocale.ZH_HANT, "🇹🇼", stringResource(R.string.locale_zh_hant)),
+        AppLocale.ENGLISH to stringResource(R.string.locale_en),
+        AppLocale.PERSIAN to stringResource(R.string.locale_fa),
+        AppLocale.ZH_HANS to stringResource(R.string.locale_zh_hans),
+        AppLocale.ZH_HANT to stringResource(R.string.locale_zh_hant),
     )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items.forEach { (locale, flag, label) ->
+        items.forEach { (locale, label) ->
             FilterChip(
                 selected = selected == locale,
                 onClick = { onSelect(locale) },
                 label = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(flag, fontSize = 16.sp)
-                        Spacer(Modifier.width(6.dp))
+                        FlagImage(appLocaleFlagRes(locale))
+                        Spacer(Modifier.width(8.dp))
                         Text(label)
                     }
                 },
@@ -527,6 +532,20 @@ private fun LocalePicker(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
             )
         }
     }
+}
+
+@Composable
+private fun FlagImage(resId: Int) {
+    Image(
+        painter = painterResource(resId),
+        contentDescription = null,
+        modifier = Modifier
+            .width(22.dp)
+            .height(15.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(3.dp)),
+        contentScale = ContentScale.Crop,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -545,6 +564,7 @@ private fun LanguageDropdown(
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
+            leadingIcon = { FlagImage(languageFlagRes(selected)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .menuAnchor()
@@ -555,7 +575,13 @@ private fun LanguageDropdown(
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(languageLabelRes(option))) },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FlagImage(languageFlagRes(option))
+                            Spacer(Modifier.width(10.dp))
+                            Text(stringResource(languageLabelRes(option)))
+                        }
+                    },
                     onClick = {
                         onSelect(option)
                         expanded = false

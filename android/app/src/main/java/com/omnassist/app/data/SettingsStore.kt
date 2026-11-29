@@ -141,6 +141,32 @@ fun languageLabelRes(value: String): Int = when (value) {
     else -> com.omnassist.app.R.string.lang_english
 }
 
+/** Wikipedia Commons flag PNGs bundled as drawables. */
+fun languageFlagRes(value: String): Int = when (value) {
+    "auto" -> com.omnassist.app.R.drawable.flag_un
+    "Persian" -> com.omnassist.app.R.drawable.flag_ir
+    "English" -> com.omnassist.app.R.drawable.flag_gb
+    "Chinese (Simplified)" -> com.omnassist.app.R.drawable.flag_cn
+    "Chinese (Traditional)" -> com.omnassist.app.R.drawable.flag_tw
+    "Arabic" -> com.omnassist.app.R.drawable.flag_sa
+    "Russian" -> com.omnassist.app.R.drawable.flag_ru
+    "Turkish" -> com.omnassist.app.R.drawable.flag_tr
+    "German" -> com.omnassist.app.R.drawable.flag_de
+    "French" -> com.omnassist.app.R.drawable.flag_fr
+    "Spanish" -> com.omnassist.app.R.drawable.flag_es
+    "Italian" -> com.omnassist.app.R.drawable.flag_it
+    "Japanese" -> com.omnassist.app.R.drawable.flag_jp
+    "Korean" -> com.omnassist.app.R.drawable.flag_kr
+    else -> com.omnassist.app.R.drawable.flag_un
+}
+
+fun appLocaleFlagRes(locale: AppLocale): Int = when (locale) {
+    AppLocale.ENGLISH -> com.omnassist.app.R.drawable.flag_gb
+    AppLocale.PERSIAN -> com.omnassist.app.R.drawable.flag_ir
+    AppLocale.ZH_HANS -> com.omnassist.app.R.drawable.flag_cn
+    AppLocale.ZH_HANT -> com.omnassist.app.R.drawable.flag_tw
+}
+
 fun toneLabelRes(value: String): Int = when (value) {
     "casual" -> com.omnassist.app.R.string.tone_casual
     "friendly" -> com.omnassist.app.R.string.tone_friendly

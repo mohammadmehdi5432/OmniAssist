@@ -14,7 +14,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.omnassist.app.R
 
-val OmniFont = FontFamily(Font(R.font.manrope_medium))
+/** Yekan Bakh — primary UI font (Persian + Latin). */
+val OmniFont = FontFamily(
+    Font(R.font.yekanbakh_regular, FontWeight.Normal),
+    Font(R.font.yekanbakh_regular, FontWeight.Medium),
+    Font(R.font.yekanbakh_bold, FontWeight.SemiBold),
+    Font(R.font.yekanbakh_bold, FontWeight.Bold),
+)
 
 private val Navy = Color(0xFF0B1F33)
 private val Blue = Color(0xFF2F6FED)
@@ -64,9 +70,9 @@ private val Type = Typography(
     headlineMedium = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Bold, fontSize = 24.sp),
     titleLarge = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
     titleMedium = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-    bodyLarge = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 17.sp),
+    bodyLarge = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 26.sp),
+    bodyMedium = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 22.sp),
+    bodySmall = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 18.sp),
     labelLarge = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
 )
 

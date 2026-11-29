@@ -31,6 +31,17 @@
                 android:background="@drawable/bg_overlay_handle" />
 
             <ImageButton
+                android:id="@+id/btn_expand"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_centerVertical="true"
+                android:layout_toStartOf="@id/btn_close"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/expand"
+                android:padding="6dp"
+                android:src="@drawable/ic_expand" />
+
+            <ImageButton
                 android:id="@+id/btn_close"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
@@ -48,6 +59,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:background="@drawable/bg_overlay_input"
+            android:fontFamily="@font/yekanbakh"
             android:gravity="top|start"
             android:hint="@string/input_text_label"
             android:minLines="3"
@@ -57,6 +69,7 @@
             android:textSize="15sp" />
 
         <LinearLayout
+            android:id="@+id/overlay_actions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
@@ -70,6 +83,7 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_overlay_chip"
+                android:fontFamily="@font/yekanbakh"
                 android:text="@string/action_translate"
                 android:textAllCaps="false"
                 android:textColor="#1D4ED8"
@@ -83,6 +97,7 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_overlay_chip"
+                android:fontFamily="@font/yekanbakh"
                 android:text="@string/action_explain"
                 android:textAllCaps="false"
                 android:textColor="#1D4ED8"
@@ -95,6 +110,7 @@
                 android:layout_height="40dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_overlay_chip"
+                android:fontFamily="@font/yekanbakh"
                 android:text="@string/reply_en"
                 android:textAllCaps="false"
                 android:textColor="#1D4ED8"
@@ -111,21 +127,24 @@
             android:visibility="gone" />
 
         <ScrollView
+            android:id="@+id/overlay_result_scroll"
             android:layout_width="match_parent"
             android:layout_height="160dp"
             android:layout_marginTop="10dp"
-            android:fillViewport="false">
+            android:fillViewport="true">
 
             <TextView
                 android:id="@+id/overlay_result"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:lineSpacingExtra="3dp"
+                android:fontFamily="@font/yekanbakh"
+                android:lineSpacingExtra="4dp"
                 android:textColor="#142126"
-                android:textSize="15sp" />
+                android:textSize="16sp" />
         </ScrollView>
 
         <LinearLayout
+            android:id="@+id/overlay_footer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -141,6 +160,7 @@
                 android:background="@drawable/bg_overlay_secondary"
                 android:drawablePadding="8dp"
                 android:drawableStart="@drawable/ic_copy"
+                android:fontFamily="@font/yekanbakh"
                 android:gravity="center"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
@@ -155,6 +175,7 @@
                 android:layout_height="48dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_overlay_primary"
+                android:fontFamily="@font/yekanbakh"
                 android:gravity="center"
                 android:text="@string/put_in_chat"
                 android:textAllCaps="false"

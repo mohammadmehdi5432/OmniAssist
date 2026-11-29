@@ -54,6 +54,8 @@
     <string name="put_in_chat">Put in chat</string>
     <string name="share">Share</string>
     <string name="close">Close</string>
+    <string name="expand">Expand</string>
+    <string name="collapse">Collapse</string>
     <string name="copied">Copied</string>
     <string name="pick_action">Pick an action above.</string>
     <string name="used_key">Used key #%1$d</string>

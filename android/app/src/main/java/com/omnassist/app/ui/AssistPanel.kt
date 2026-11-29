@@ -23,19 +23,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +54,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.omnassist.app.R
 import com.omnassist.app.data.AssistSettings
@@ -71,6 +74,7 @@ fun AssistOverlay(
     onReplace: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var panelExpanded by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -86,6 +90,7 @@ fun AssistOverlay(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .then(if (panelExpanded) Modifier.fillMaxHeight() else Modifier)
                 .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 2.dp,
@@ -99,6 +104,7 @@ fun AssistOverlay(
                 onTextChanged = onTextChanged,
                 onReplace = onReplace,
                 onDismiss = onDismiss,
+                onExpandedChange = { panelExpanded = it },
             )
         }
     }
@@ -113,6 +119,7 @@ private fun AssistPanelContent(
     onTextChanged: (String) -> Unit,
     onReplace: (String) -> Unit,
     onDismiss: () -> Unit,
+    onExpandedChange: (Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -124,8 +131,13 @@ private fun AssistPanelContent(
     var loading by remember { mutableStateOf(false) }
     var question by remember { mutableStateOf("") }
     var autoRan by remember { mutableStateOf(false) }
-    var usedKey by remember { mutableStateOf<Int?>(null) }
     var copiedFlash by remember { mutableStateOf(false) }
+    var resultExpanded by remember { mutableStateOf(false) }
+
+    fun setExpanded(value: Boolean) {
+        resultExpanded = value
+        onExpandedChange(value)
+    }
 
     LaunchedEffect(copiedFlash) {
         if (copiedFlash) {
@@ -149,7 +161,6 @@ private fun AssistPanelContent(
         scope.launch {
             loading = true
             error = null
-            usedKey = null
             when (
                 val res = api.assist(
                     settings,
@@ -160,7 +171,7 @@ private fun AssistPanelContent(
             ) {
                 is AssistResult.Ok -> {
                     result = res.text
-                    usedKey = res.keyIndex + 1
+                    if (action == AssistAction.EXPLAIN) setExpanded(true)
                 }
                 is AssistResult.Err -> {
                     result = ""
@@ -183,92 +194,109 @@ private fun AssistPanelContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (resultExpanded) Modifier.fillMaxHeight() else Modifier)
             .navigationBarsPadding()
             .padding(horizontal = 20.dp)
             .padding(top = 12.dp, bottom = 20.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .width(40.dp)
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-        )
-        Spacer(Modifier.height(14.dp))
-
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = "${settings.sourceLang} → ${settings.targetLang} · ${settings.tone}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = inputText,
-            onValueChange = {
-                inputText = it
-                onTextChanged(it)
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 72.dp, max = 140.dp),
-            minLines = 2,
-            label = { Text(stringResource(R.string.input_text_label)) },
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = tab == AssistAction.TRANSLATE,
-                onClick = {
-                    tab = AssistAction.TRANSLATE
-                    run(AssistAction.TRANSLATE)
-                },
-                label = { Text(stringResource(R.string.action_translate)) },
-            )
-            FilterChip(
-                selected = tab == AssistAction.EXPLAIN,
-                onClick = {
-                    tab = AssistAction.EXPLAIN
-                    run(AssistAction.EXPLAIN)
-                },
-                label = { Text(stringResource(R.string.action_explain)) },
-            )
-            FilterChip(
-                selected = tab == AssistAction.ASK,
-                onClick = { tab = AssistAction.ASK },
-                label = { Text(stringResource(R.string.action_ask)) },
-            )
-        }
-
-        if (tab == AssistAction.ASK) {
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = question,
-                onValueChange = { question = it },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2,
-                label = { Text(stringResource(R.string.ask_hint)) },
-            )
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = { run(AssistAction.ASK) },
-                enabled = !loading && question.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 40.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.action_ask))
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                )
+            }
+            if (result.isNotBlank()) {
+                IconButton(onClick = { setExpanded(!resultExpanded) }) {
+                    Icon(
+                        if (resultExpanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                        contentDescription = stringResource(
+                            if (resultExpanded) R.string.collapse else R.string.expand,
+                        ),
+                    )
+                }
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        if (!resultExpanded) {
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = inputText,
+                onValueChange = {
+                    inputText = it
+                    onTextChanged(it)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 72.dp, max = 140.dp),
+                minLines = 2,
+                label = { Text(stringResource(R.string.input_text_label)) },
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = tab == AssistAction.TRANSLATE,
+                    onClick = {
+                        tab = AssistAction.TRANSLATE
+                        setExpanded(false)
+                        run(AssistAction.TRANSLATE)
+                    },
+                    label = { Text(stringResource(R.string.action_translate)) },
+                )
+                FilterChip(
+                    selected = tab == AssistAction.EXPLAIN,
+                    onClick = {
+                        tab = AssistAction.EXPLAIN
+                        run(AssistAction.EXPLAIN)
+                    },
+                    label = { Text(stringResource(R.string.action_explain)) },
+                )
+                FilterChip(
+                    selected = tab == AssistAction.ASK,
+                    onClick = { tab = AssistAction.ASK },
+                    label = { Text(stringResource(R.string.action_ask)) },
+                )
+            }
+
+            if (tab == AssistAction.ASK) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = question,
+                    onValueChange = { question = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    label = { Text(stringResource(R.string.ask_hint)) },
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { run(AssistAction.ASK) },
+                    enabled = !loading && question.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.action_ask))
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+        } else {
+            Spacer(Modifier.height(8.dp))
+        }
 
         when {
             loading -> {
@@ -298,17 +326,12 @@ private fun AssistPanelContent(
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 72.dp, max = 260.dp)
+                        .then(
+                            if (resultExpanded) Modifier.weight(1f)
+                            else Modifier.heightIn(min = 72.dp, max = 260.dp),
+                        )
                         .verticalScroll(rememberScrollState()),
                 )
-                usedKey?.let {
-                    Text(
-                        text = stringResource(R.string.used_key, it),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
             }
             else -> {
                 Text(
@@ -369,12 +392,6 @@ private fun AssistPanelContent(
             }
         }
 
-        TextButton(
-            onClick = onDismiss,
-            modifier = Modifier.align(Alignment.End),
-        ) {
-            Text(stringResource(R.string.close))
-        }
     }
 }
 
