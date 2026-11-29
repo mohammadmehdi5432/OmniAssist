@@ -8,97 +8,73 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.omnassist.app.R
 
-private val Ink = Color(0xFF111318)
-private val Paper = Color(0xFFF5F6F8)
-private val Panel = Color(0xFFFFFFFF)
-private val Mist = Color(0xFFE6E9EF)
-private val Accent = Color(0xFF2563EB)
-private val AccentSoft = Color(0xFFDBEAFE)
-private val Muted = Color(0xFF5B6472)
+val OmniFont = FontFamily(Font(R.font.manrope_medium))
+
+private val Navy = Color(0xFF0B1F33)
+private val Blue = Color(0xFF2F6FED)
+private val BlueDeep = Color(0xFF1D4ED8)
+private val Sky = Color(0xFFEEF3FF)
+private val Mist = Color(0xFFF3F5F9)
+private val Line = Color(0xFFD8DEE9)
+private val Body = Color(0xFF243247)
+private val Mute = Color(0xFF6B778C)
 
 private val LightColors = lightColorScheme(
-    primary = Accent,
+    primary = Blue,
     onPrimary = Color.White,
-    secondary = Ink,
+    primaryContainer = Sky,
+    onPrimaryContainer = BlueDeep,
+    secondary = Navy,
     onSecondary = Color.White,
-    background = Paper,
-    onBackground = Ink,
-    surface = Panel,
-    onSurface = Ink,
-    surfaceVariant = Mist,
-    onSurfaceVariant = Muted,
-    outline = Color(0xFFD0D5DD),
-    primaryContainer = AccentSoft,
-    onPrimaryContainer = Color(0xFF1E3A8A),
+    background = Mist,
+    onBackground = Navy,
+    surface = Color.White,
+    onSurface = Body,
+    surfaceVariant = Sky,
+    onSurfaceVariant = Mute,
+    outline = Line,
+    error = Color(0xFFC62828),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF93C5FD),
-    onPrimary = Color(0xFF0B1220),
-    secondary = Color(0xFFE2E8F0),
-    onSecondary = Color(0xFF0B1220),
-    background = Color(0xFF0B1220),
+    primary = Color(0xFF8BB4FF),
+    onPrimary = Color(0xFF07111F),
+    primaryContainer = Color(0xFF1A2F55),
+    onPrimaryContainer = Color(0xFFDCE8FF),
+    secondary = Color(0xFFD7E3F4),
+    onSecondary = Color(0xFF0B1F33),
+    background = Color(0xFF0A121C),
     onBackground = Color(0xFFE8EEF7),
-    surface = Color(0xFF141C2B),
+    surface = Color(0xFF121C2A),
     onSurface = Color(0xFFE8EEF7),
-    surfaceVariant = Color(0xFF1E293B),
-    onSurfaceVariant = Color(0xFF94A3B8),
+    surfaceVariant = Color(0xFF1B2838),
+    onSurfaceVariant = Color(0xFF9AA8BC),
     outline = Color(0xFF334155),
-    primaryContainer = Color(0xFF1E3A8A),
-    onPrimaryContainer = Color(0xFFDBEAFE),
+    error = Color(0xFFFF8A80),
 )
 
-private val AppTypography = Typography(
-    headlineLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        letterSpacing = (-0.5).sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-    ),
+private val Type = Typography(
+    displaySmall = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.4).sp),
+    headlineMedium = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Bold, fontSize = 24.sp),
+    titleLarge = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
+    titleMedium = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+    bodyLarge = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 21.sp),
+    bodySmall = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 17.sp),
+    labelLarge = TextStyle(fontFamily = OmniFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
 )
 
 @Composable
 fun OmniAssistTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
-        typography = AppTypography,
+        typography = Type,
         content = content,
     )
 }

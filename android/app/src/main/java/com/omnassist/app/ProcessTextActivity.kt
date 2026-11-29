@@ -13,8 +13,9 @@ import com.omnassist.app.ui.AssistOverlay
 import com.omnassist.app.ui.theme.OmniAssistTheme
 
 /**
- * Handles ACTION_PROCESS_TEXT from the system selection menu.
- * Uses a custom overlay (not ModalBottomSheet) to avoid translucent-window crashes.
+ * Handles both:
+ * - ACTION_PROCESS_TEXT (system text selection menu)
+ * - ACTION_SEND text/plain (Share sheet fallback)
  */
 class ProcessTextActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,9 +24,12 @@ class ProcessTextActivity : ComponentActivity() {
         window.setDimAmount(0.45f)
         enableEdgeToEdge()
 
-        val selected = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
-        // Default false for editable fields when extra is missing on some OEMs
-        val readonly = intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+        val selected = extractText(intent)
+        val readonly = when (intent?.action) {
+            Intent.ACTION_PROCESS_TEXT ->
+                intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+            else -> true
+        }
         val settings = (application as OmniAssistApp).settings.read()
 
         if (selected.isBlank()) {
@@ -42,15 +46,27 @@ class ProcessTextActivity : ComponentActivity() {
                     settings = settings,
                     api = api,
                     onReplace = { rewritten ->
-                        setResult(
-                            Activity.RESULT_OK,
-                            Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, rewritten),
-                        )
+                        if (intent?.action == Intent.ACTION_PROCESS_TEXT && !readonly) {
+                            setResult(
+                                Activity.RESULT_OK,
+                                Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, rewritten),
+                            )
+                        }
                         finish()
                     },
                     onDismiss = { finish() },
                 )
             }
         }
+    }
+
+    private fun extractText(intent: Intent?): String {
+        if (intent == null) return ""
+        val process = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+        if (!process.isNullOrBlank()) return process.trim()
+        val send = intent.getStringExtra(Intent.EXTRA_TEXT)
+        if (!send.isNullOrBlank()) return send.trim()
+        val stream = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        return stream?.trim().orEmpty()
     }
 }

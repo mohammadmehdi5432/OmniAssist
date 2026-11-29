@@ -9,46 +9,64 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.os.LocaleListCompat
 import com.omnassist.app.data.AppLocale
 import com.omnassist.app.data.LANGUAGE_OPTIONS
-import com.omnassist.app.data.SettingsStore
 import com.omnassist.app.data.TONE_OPTIONS
 import com.omnassist.app.ui.theme.OmniAssistTheme
 
 class MainActivity : ComponentActivity() {
-    @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -56,9 +74,20 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             OmniAssistTheme {
-                var settings by remember { mutableStateOf(store.read()) }
-                var keysText by remember { mutableStateOf(settings.apiKeysText) }
+                val initial = remember { store.read() }
+                var sourceLang by remember { mutableStateOf(initial.sourceLang) }
+                var targetLang by remember { mutableStateOf(initial.targetLang) }
+                var explainLang by remember { mutableStateOf(initial.explainLang) }
+                var tone by remember { mutableStateOf(initial.tone) }
+                var uiLocale by remember { mutableStateOf(initial.uiLocale) }
                 var showKeys by remember { mutableStateOf(false) }
+                val keys = remember {
+                    mutableStateListOf<String>().also { list ->
+                        if (initial.apiKeys.isEmpty()) list.add("")
+                        else list.addAll(initial.apiKeys)
+                    }
+                }
+                var testText by remember { mutableStateOf("") }
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -67,132 +96,177 @@ class MainActivity : ComponentActivity() {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .statusBarsPadding()
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                            .navigationBarsPadding(),
                     ) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = stringResource(R.string.tagline),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
-                        )
+                        HeaderBand()
 
-                        SettingsCard {
-                            Text(
-                                text = stringResource(R.string.section_ui_lang),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            LocaleRow(selected = settings.uiLocale) { locale ->
-                                settings = settings.copy(uiLocale = locale)
-                                store.save(settings.copy(apiKeys = SettingsStore.parseKeys(keysText)))
-                                AppCompatDelegate.setApplicationLocales(
-                                    LocaleListCompat.forLanguageTags(locale.tag),
+                        Column(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            SectionCard(title = stringResource(R.string.section_ui_lang)) {
+                                LocalePicker(selected = uiLocale) { locale ->
+                                    uiLocale = locale
+                                    store.save(
+                                        store.read().copy(
+                                            apiKeys = keys.map { it.trim() }.filter { it.isNotEmpty() },
+                                            sourceLang = sourceLang,
+                                            targetLang = targetLang,
+                                            explainLang = explainLang,
+                                            tone = tone,
+                                            uiLocale = locale,
+                                        ),
+                                    )
+                                    AppCompatDelegate.setApplicationLocales(
+                                        LocaleListCompat.forLanguageTags(locale.tag),
+                                    )
+                                    recreate()
+                                }
+                            }
+
+                            SectionCard(
+                                title = stringResource(R.string.section_keys),
+                                subtitle = stringResource(R.string.keys_hint),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    IconButton(onClick = { showKeys = !showKeys }) {
+                                        Icon(
+                                            if (showKeys) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                                keys.forEachIndexed { index, value ->
+                                    OutlinedTextField(
+                                        value = value,
+                                        onValueChange = { keys[index] = it },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 10.dp),
+                                        singleLine = true,
+                                        label = { Text(stringResource(R.string.key_label, index + 1)) },
+                                        placeholder = { Text(stringResource(R.string.key_placeholder)) },
+                                        visualTransformation = if (showKeys) {
+                                            VisualTransformation.None
+                                        } else {
+                                            PasswordVisualTransformation()
+                                        },
+                                        trailingIcon = {
+                                            if (keys.size > 1) {
+                                                IconButton(onClick = { keys.removeAt(index) }) {
+                                                    Icon(
+                                                        Icons.Default.DeleteOutline,
+                                                        contentDescription = stringResource(R.string.remove_key),
+                                                        tint = MaterialTheme.colorScheme.error,
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = fieldColors(),
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { keys.add("") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.add_key))
+                                }
+                            }
+
+                            SectionCard(title = stringResource(R.string.section_source)) {
+                                ChipGrid(LANGUAGE_OPTIONS, sourceLang) { sourceLang = it }
+                            }
+                            SectionCard(title = stringResource(R.string.section_target)) {
+                                ChipGrid(LANGUAGE_OPTIONS.filter { it != "auto" }, targetLang) { targetLang = it }
+                            }
+                            SectionCard(title = stringResource(R.string.section_explain)) {
+                                ChipGrid(LANGUAGE_OPTIONS.filter { it != "auto" }, explainLang) { explainLang = it }
+                            }
+                            SectionCard(title = stringResource(R.string.section_tone)) {
+                                ChipGrid(TONE_OPTIONS, tone) { tone = it }
+                            }
+
+                            SectionCard(
+                                title = stringResource(R.string.test_box_title),
+                                subtitle = stringResource(R.string.test_box_hint),
+                            ) {
+                                OutlinedTextField(
+                                    value = testText,
+                                    onValueChange = { testText = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 3,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = fieldColors(),
                                 )
                             }
 
-                            Spacer(Modifier.height(18.dp))
-                            Text(
-                                text = stringResource(R.string.section_keys),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = stringResource(R.string.keys_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                            )
-                            OutlinedTextField(
-                                value = keysText,
-                                onValueChange = { keysText = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                minLines = 3,
-                                maxLines = 8,
-                                visualTransformation = if (showKeys) {
-                                    VisualTransformation.None
-                                } else {
-                                    PasswordVisualTransformation()
-                                },
-                                label = { Text("API keys") },
-                            )
-                            TextButton(onClick = { showKeys = !showKeys }) {
+                            SectionCard(title = stringResource(R.string.how_title)) {
+                                Text("1. ${stringResource(R.string.how_1)}", style = MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.height(6.dp))
+                                Text("2. ${stringResource(R.string.how_2)}", style = MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.height(6.dp))
+                                Text("3. ${stringResource(R.string.how_3)}", style = MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.height(10.dp))
                                 Text(
-                                    if (showKeys) stringResource(R.string.hide)
-                                    else stringResource(R.string.show),
+                                    stringResource(R.string.how_tip),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
 
-                            Spacer(Modifier.height(8.dp))
-                            LabeledChips(
-                                label = stringResource(R.string.section_source),
-                                options = LANGUAGE_OPTIONS,
-                                selected = settings.sourceLang,
-                            ) { settings = settings.copy(sourceLang = it) }
-
-                            LabeledChips(
-                                label = stringResource(R.string.section_target),
-                                options = LANGUAGE_OPTIONS.filter { it != "auto" },
-                                selected = settings.targetLang,
-                            ) { settings = settings.copy(targetLang = it) }
-
-                            LabeledChips(
-                                label = stringResource(R.string.section_explain),
-                                options = LANGUAGE_OPTIONS.filter { it != "auto" },
-                                selected = settings.explainLang,
-                            ) { settings = settings.copy(explainLang = it) }
-
-                            LabeledChips(
-                                label = stringResource(R.string.section_tone),
-                                options = TONE_OPTIONS,
-                                selected = settings.tone,
-                            ) { settings = settings.copy(tone = it) }
-
-                            Spacer(Modifier.height(8.dp))
                             Button(
                                 onClick = {
-                                    val next = settings.copy(
-                                        apiKeys = SettingsStore.parseKeys(keysText),
+                                    val cleaned = keys.map { it.trim() }.filter { it.isNotEmpty() }
+                                    if (cleaned.isEmpty()) {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            getString(R.string.err_no_keys),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        return@Button
+                                    }
+                                    store.save(
+                                        store.read().copy(
+                                            apiKeys = cleaned,
+                                            sourceLang = sourceLang,
+                                            targetLang = targetLang,
+                                            explainLang = explainLang,
+                                            tone = tone,
+                                            uiLocale = uiLocale,
+                                        ),
                                     )
-                                    store.save(next)
-                                    settings = next
+                                    keys.clear()
+                                    keys.addAll(cleaned)
                                     Toast.makeText(
                                         this@MainActivity,
                                         getString(R.string.saved),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                ),
                             ) {
-                                Text(stringResource(R.string.save))
+                                Text(
+                                    stringResource(R.string.save),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
                             }
+                            Spacer(Modifier.height(24.dp))
                         }
-
-                        Spacer(Modifier.height(14.dp))
-
-                        SettingsCard {
-                            Text(
-                                text = stringResource(R.string.how_title),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            HowLine("1", stringResource(R.string.how_1))
-                            HowLine("2", stringResource(R.string.how_2))
-                            HowLine("3", stringResource(R.string.how_3))
-                            HowLine("4", stringResource(R.string.how_4))
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(R.string.how_tip),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.height(32.dp))
                     }
                 }
             }
@@ -201,43 +275,99 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SettingsCard(content: @Composable () -> Unit) {
-    Column(
+private fun HeaderBand() {
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        content = { content() },
-    )
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF0B1F33), Color(0xFF163A66), Color(0xFF2F6FED)),
+                ),
+            )
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 22.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("OA", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Text(
+                    text = stringResource(R.string.header_subtitle),
+                    color = Color.White.copy(alpha = 0.82f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
 }
 
 @Composable
-private fun HowLine(num: String, text: String) {
-    Text(
-        text = "$num. $text",
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(vertical = 2.dp),
-    )
+private fun SectionCard(
+    title: String,
+    subtitle: String? = null,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+            .padding(16.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        if (subtitle != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(12.dp))
+        content()
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LocaleRow(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
+private fun LocalePicker(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
     val items = listOf(
-        AppLocale.ENGLISH to stringResource(R.string.locale_en),
-        AppLocale.PERSIAN to stringResource(R.string.locale_fa),
-        AppLocale.ZH_HANS to stringResource(R.string.locale_zh_hans),
-        AppLocale.ZH_HANT to stringResource(R.string.locale_zh_hant),
+        Triple(AppLocale.ENGLISH, "🇬🇧", stringResource(R.string.locale_en)),
+        Triple(AppLocale.PERSIAN, "🇮🇷", stringResource(R.string.locale_fa)),
+        Triple(AppLocale.ZH_HANS, "🇨🇳", stringResource(R.string.locale_zh_hans)),
+        Triple(AppLocale.ZH_HANT, "🇹🇼", stringResource(R.string.locale_zh_hant)),
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEach { (locale, label) ->
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items.forEach { (locale, flag, label) ->
+            val selectedChip = selected == locale
             FilterChip(
-                selected = selected == locale,
+                selected = selectedChip,
                 onClick = { onSelect(locale) },
-                label = { Text(label) },
+                label = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(flag, fontSize = 16.sp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(label)
+                    }
+                },
+                shape = RoundedCornerShape(22.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
             )
         }
     }
@@ -245,27 +375,34 @@ private fun LocaleRow(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LabeledChips(
-    label: String,
+private fun ChipGrid(
     options: List<String>,
     selected: String,
     onSelect: (String) -> Unit,
 ) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
-    )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { option ->
             FilterChip(
                 selected = option.equals(selected, ignoreCase = true),
                 onClick = { onSelect(option) },
                 label = { Text(option) },
+                shape = RoundedCornerShape(22.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
             )
         }
     }
 }
+
+@Composable
+private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+    focusedContainerColor = MaterialTheme.colorScheme.surface,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+)

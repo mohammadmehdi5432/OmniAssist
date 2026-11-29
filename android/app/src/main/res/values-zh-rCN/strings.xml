@@ -1,25 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OmniAssist</string>
-    <string name="process_text_label">OmniAssist</string>
-    <string name="tagline">在任意应用中选中文字 → 用 AI 翻译、润色或解释。</string>
-    <string name="section_keys">Gemini API 密钥</string>
-    <string name="keys_hint">每行一个密钥。某个密钥达到限额时，会自动切换到下一个。</string>
+    <string name="header_subtitle">每个聊天都能 AI 润色</string>
+    <string name="section_keys">API 密钥</string>
+    <string name="keys_hint">可添加多个 Gemini 密钥。某个达到限额时，自动切换到下一个。</string>
+    <string name="key_label">密钥 %1$d</string>
+    <string name="key_placeholder">粘贴 Gemini API 密钥</string>
+    <string name="add_key">添加密钥</string>
+    <string name="remove_key">删除</string>
     <string name="show">显示</string>
     <string name="hide">隐藏</string>
     <string name="section_ui_lang">应用语言</string>
     <string name="section_source">源语言</string>
     <string name="section_target">目标语言</string>
-    <string name="section_explain">解释 / 提问用此语言回复</string>
+    <string name="section_explain">解释语言</string>
     <string name="section_tone">语气</string>
-    <string name="save">保存</string>
+    <string name="save">保存设置</string>
     <string name="saved">已保存</string>
-    <string name="how_title">使用方法</string>
-    <string name="how_1">打开 Telegram、微信、Tandem 或任意应用。</string>
-    <string name="how_2">选中文字（长按或双击）。</string>
-    <string name="how_3">在系统菜单中点 OmniAssist（若被隐藏请点 ⋯）。</string>
-    <string name="how_4">翻译、解释或提问 — 然后替换或复制。</string>
-    <string name="how_tip">如果没有弹出，请先打开一次 OmniAssist 再试。部分应用会把系统菜单放在 ⋯ 里。</string>
+    <string name="how_title">在任何应用中使用</string>
+    <string name="how_1">在 Telegram / 微信 / 备忘录中选中文字。</string>
+    <string name="how_2">在工具栏点 OmniAssist（或打开 ⋯）。</string>
+    <string name="how_3">或：分享 → OmniAssist。</string>
+    <string name="how_tip">安装后先打开一次本应用。小米/华为请允许 OmniAssist「显示悬浮窗」。</string>
     <string name="action_translate">翻译</string>
     <string name="action_explain">解释</string>
     <string name="action_ask">提问</string>
@@ -31,11 +33,13 @@
     <string name="copied">已复制</string>
     <string name="pick_action">请选择上方操作。</string>
     <string name="used_key">使用了密钥 #%1$d</string>
-    <string name="err_no_keys">请先在 OmniAssist 中添加至少一个 Gemini API 密钥。</string>
+    <string name="err_no_keys">请至少添加一个 Gemini API 密钥。</string>
     <string name="err_empty">服务器返回为空。</string>
-    <string name="err_failed">所有密钥均失败。请检查密钥或稍后再试。</string>
+    <string name="err_failed">所有密钥均失败。</string>
     <string name="locale_en">English</string>
     <string name="locale_fa">فارسی</string>
     <string name="locale_zh_hans">简体中文</string>
     <string name="locale_zh_hant">繁體中文</string>
+    <string name="test_box_title">在此试用</string>
+    <string name="test_box_hint">输入文字，全选，然后在文本菜单中找 OmniAssist。</string>
 </resources>

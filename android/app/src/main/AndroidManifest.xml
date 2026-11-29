@@ -18,26 +18,29 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.OmniAssist">
+            android:theme="@style/Theme.OmniAssist"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
+        <!-- Keep flags minimal so OEMs still list this in the text toolbar -->
         <activity
             android:name=".ProcessTextActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:finishOnTaskLaunch="true"
             android:label="@string/process_text_label"
-            android:launchMode="singleInstance"
-            android:noHistory="true"
-            android:taskAffinity=""
             android:theme="@style/Theme.OmniAssist.Transparent"
             android:windowSoftInputMode="adjustResize">
             <intent-filter android:label="@string/process_text_label">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter android:label="@string/process_text_label">
+                <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>

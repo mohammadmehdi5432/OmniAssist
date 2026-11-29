@@ -1,25 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OmniAssist</string>
-    <string name="process_text_label">OmniAssist</string>
-    <string name="tagline">هر جا متن را انتخاب کن → با AI ترجمه، بازنویسی یا توضیح بگیر.</string>
-    <string name="section_keys">کلیدهای Gemini API</string>
-    <string name="keys_hint">هر خط یک کلید. اگر یکی به لیمیت بخورد، خودکار سراغ بعدی می‌رود.</string>
+    <string name="header_subtitle">بازنویسی هوشمند برای هر چت</string>
+    <string name="section_keys">کلیدهای API</string>
+    <string name="keys_hint">هر تعداد کلید Gemini می‌تونی اضافه کنی. یکی لیمیت بخوره، می‌ره سراغ بعدی.</string>
+    <string name="key_label">کلید %1$d</string>
+    <string name="key_placeholder">کلید Gemini را بچسبان</string>
+    <string name="add_key">افزودن کلید</string>
+    <string name="remove_key">حذف</string>
     <string name="show">نمایش</string>
     <string name="hide">مخفی</string>
     <string name="section_ui_lang">زبان اپ</string>
     <string name="section_source">زبان مبدأ</string>
     <string name="section_target">زبان مقصد</string>
-    <string name="section_explain">توضیح / Ask به این زبان</string>
+    <string name="section_explain">زبان توضیح</string>
     <string name="section_tone">لحن</string>
-    <string name="save">ذخیره</string>
+    <string name="save">ذخیره تنظیمات</string>
     <string name="saved">ذخیره شد</string>
-    <string name="how_title">نحوه استفاده</string>
-    <string name="how_1">تلگرام، وی‌چت، Tandem یا هر اپی را باز کن.</string>
-    <string name="how_2">متن را انتخاب کن (لمس طولانی یا دابل‌تپ).</string>
-    <string name="how_3">از منوی سیستم OmniAssist را بزن (اگر نبود ⋯ را باز کن).</string>
-    <string name="how_4">ترجمه، توضیح یا Ask — بعد جایگزینی یا کپی.</string>
-    <string name="how_tip">اگر چیزی باز نشد، یک‌بار خود OmniAssist را باز کن و دوباره امتحان کن. بعضی اپ‌ها منو را زیر ⋯ می‌گذارند.</string>
+    <string name="how_title">استفاده در هر اپ</string>
+    <string name="how_1">متن را در تلگرام / وی‌چت / Notes انتخاب کن.</string>
+    <string name="how_2">در نوار متن OmniAssist را بزن (یا ⋯).</string>
+    <string name="how_3">یا: Share → OmniAssist.</string>
+    <string name="how_tip">بعد از نصب یک‌بار اپ را باز کن. روی شیائومی/هواوی، «نمایش پنجره‌های شناور» را برای OmniAssist فعال کن.</string>
     <string name="action_translate">ترجمه</string>
     <string name="action_explain">توضیح</string>
     <string name="action_ask">بپرس</string>
@@ -31,11 +33,13 @@
     <string name="copied">کپی شد</string>
     <string name="pick_action">یکی از گزینه‌های بالا را بزن.</string>
     <string name="used_key">کلید #%1$d استفاده شد</string>
-    <string name="err_no_keys">حداقل یک کلید Gemini در OmniAssist اضافه کن.</string>
+    <string name="err_no_keys">حداقل یک کلید Gemini اضافه کن.</string>
     <string name="err_empty">پاسخ خالی از سرور.</string>
-    <string name="err_failed">همه کلیدها شکست خوردند. کلیدها را چک کن.</string>
+    <string name="err_failed">همه کلیدها شکست خوردند.</string>
     <string name="locale_en">English</string>
     <string name="locale_fa">فارسی</string>
     <string name="locale_zh_hans">简体中文</string>
     <string name="locale_zh_hant">繁體中文</string>
+    <string name="test_box_title">اینجا تست کن</string>
+    <string name="test_box_hint">بنویس، همه را انتخاب کن، بعد در منوی متن دنبال OmniAssist بگرد.</string>
 </resources>
