@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 
-/** Share-sheet fallback (ACTION_SEND text/plain). */
 class ShareAssistActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -12,7 +11,8 @@ class ShareAssistActivity : ComponentActivity() {
         hostAssistUi(
             selectedText = selected,
             readonly = true,
-            supportReplace = false,
+            processTextResult = false,
+            enableAccessibilityReplace = false,
         )
     }
 }

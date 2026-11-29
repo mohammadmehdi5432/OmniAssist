@@ -67,6 +67,7 @@ import androidx.core.os.LocaleListCompat
 import com.omnassist.app.data.AppLocale
 import com.omnassist.app.data.LANGUAGE_OPTIONS
 import com.omnassist.app.data.TONE_OPTIONS
+import com.omnassist.app.overlay.EdgeHandleService
 import com.omnassist.app.ui.theme.OmniAssistTheme
 
 class MainActivity : ComponentActivity() {
@@ -151,6 +152,45 @@ class MainActivity : ComponentActivity() {
                                     shape = RoundedCornerShape(14.dp),
                                 ) {
                                     Text(stringResource(R.string.access_xiaomi))
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Button(
+                                    onClick = {
+                                        if (!Settings.canDrawOverlays(this@MainActivity)) {
+                                            startActivity(
+                                                Intent(
+                                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                    Uri.parse("package:$packageName"),
+                                                ),
+                                            )
+                                        } else {
+                                            EdgeHandleService.start(this@MainActivity)
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                getString(R.string.edge_started),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                ) {
+                                    Text(stringResource(R.string.edge_start))
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = {
+                                        EdgeHandleService.stop(this@MainActivity)
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            getString(R.string.edge_stopped),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                ) {
+                                    Text(stringResource(R.string.edge_stop))
                                 }
                             }
 

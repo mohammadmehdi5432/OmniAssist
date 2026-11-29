@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 
-/** System text-selection menu handler (ACTION_PROCESS_TEXT only). */
 class ProcessTextActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -13,7 +12,8 @@ class ProcessTextActivity : ComponentActivity() {
         hostAssistUi(
             selectedText = selected,
             readonly = readonly,
-            supportReplace = true,
+            processTextResult = true,
+            enableAccessibilityReplace = false,
         )
     }
 }

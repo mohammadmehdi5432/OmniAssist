@@ -50,6 +50,12 @@
     <string name="access_status_bad">PROCESS_TEXT پیدا نشد — APK را دوباره نصب کن.</string>
     <string name="accessibility_description">OmniAssist متن انتخاب‌شده را می‌خواند تا ترجمه یا توضیح بدهد. فقط با دکمه/میانبر Accessibility فعال می‌شود.</string>
     <string name="a11y_no_selection">اول متن را انتخاب کن، بعد دکمه Accessibility را بزن.</string>
+    <string name="edge_start">فعال‌سازی نوار لبه</string>
+    <string name="edge_stop">غیرفعال‌سازی نوار لبه</string>
+    <string name="edge_started">نوار لبه فعال شد</string>
+    <string name="edge_stopped">نوار لبه غیرفعال شد</string>
+    <string name="replaced_via_a11y">در باکس چت جایگزین شد</string>
+    <string name="copied_replace_fallback">جایگزینی خودکار نشد؛ ترجمه کپی شد.</string>
 </resources>
 
 

@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:name=".OmniAssistApp"
@@ -26,7 +27,6 @@
             </intent-filter>
         </activity>
 
-        <!-- PROCESS_TEXT only — separate activity, separate filter, text/plain exact -->
         <activity
             android:name=".ProcessTextActivity"
             android:label="OmniAssist"
@@ -41,7 +41,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Share sheet fallback (not mixed into PROCESS_TEXT filter) -->
         <activity
             android:name=".ShareAssistActivity"
             android:label="OmniAssist"
@@ -55,6 +54,30 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".EdgeAssistActivity"
+            android:label="OmniAssist"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Transparent"
+            android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".overlay.EdgeHandleService"
+            android:enabled="true"
+            android:exported="false" />
+
+        <service
+            android:name=".overlay.QuickTriggerTileService"
+            android:label="OmniAssist"
+            android:icon="@mipmap/ic_launcher"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".OmniAccessibilityService"

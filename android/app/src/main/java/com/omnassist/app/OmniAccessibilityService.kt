@@ -3,17 +3,32 @@ package com.omnassist.app
 import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 
-/**
- * Optional path when ACTION_PROCESS_TEXT does not appear in Telegram/OEM menus.
- * User enables it in system Accessibility settings (the Allow screen).
- * Then taps the system Accessibility button → opens OmniAssist with selected text.
- */
 class OmniAccessibilityService : AccessibilityService() {
+
+    companion object {
+        @Volatile
+        private var instance: OmniAccessibilityService? = null
+
+        fun captureEditableTextOrSelection(): String {
+            return instance?.captureInputOrSelection().orEmpty()
+        }
+
+        fun replaceInFocusedInput(context: Context, text: String): Boolean {
+            val service = instance ?: return false
+            return service.replaceFocusedInputInternal(context, text)
+        }
+
+        fun isConnected(): Boolean = instance != null
+    }
 
     private val buttonCallback =
         object : AccessibilityButtonController.AccessibilityButtonCallback() {
@@ -23,6 +38,7 @@ class OmniAccessibilityService : AccessibilityService() {
         }
 
     override fun onServiceConnected() {
+        instance = this
         serviceInfo = serviceInfo?.apply {
             flags = flags or
                 AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON or
@@ -39,11 +55,12 @@ class OmniAccessibilityService : AccessibilityService() {
         runCatching {
             accessibilityButtonController.unregisterAccessibilityButtonCallback(buttonCallback)
         }
+        if (instance === this) instance = null
         super.onDestroy()
     }
 
     private fun openWithSelection() {
-        val text = findSelectedText()
+        val text = captureInputOrSelection()
         if (text.isBlank()) {
             Toast.makeText(this, getString(R.string.a11y_no_selection), Toast.LENGTH_SHORT).show()
             return
@@ -61,22 +78,54 @@ class OmniAccessibilityService : AccessibilityService() {
         startActivity(intent)
     }
 
-    private fun findSelectedText(): String {
+    private fun captureInputOrSelection(): String {
         val root = rootInActiveWindow ?: return ""
         try {
-            findSelection(root)?.let { return it }
             root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { focused ->
                 try {
                     extractSelection(focused)?.let { return it }
-                    focused.text?.toString()?.takeIf { it.isNotBlank() }?.let { return it }
+                    focused.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
                 } finally {
                     focused.recycle()
                 }
             }
+            findSelection(root)?.let { return it }
         } finally {
             root.recycle()
         }
         return ""
+    }
+
+    private fun replaceFocusedInputInternal(context: Context, text: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        try {
+            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            try {
+                val setArgs = Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+                }
+                val setDone = focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)
+                if (setDone) return true
+
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("OmniAssist", text))
+
+                val full = focused.text?.length ?: 0
+                if (full > 0) {
+                    val sel = Bundle().apply {
+                        putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
+                        putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, full)
+                    }
+                    focused.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)
+                }
+                val pasteDone = focused.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+                return pasteDone
+            } finally {
+                focused.recycle()
+            }
+        } finally {
+            root.recycle()
+        }
     }
 
     private fun findSelection(node: AccessibilityNodeInfo): String? {

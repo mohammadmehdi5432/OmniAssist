@@ -51,6 +51,12 @@
     <string name="access_status_bad">PROCESS_TEXT not found — reinstall the APK.</string>
     <string name="accessibility_description">OmniAssist reads the text you selected so it can translate or explain it. It only runs when you tap the Accessibility button/shortcut.</string>
     <string name="a11y_no_selection">Select some text first, then tap the Accessibility button.</string>
+    <string name="edge_start">Enable edge trigger</string>
+    <string name="edge_stop">Disable edge trigger</string>
+    <string name="edge_started">Edge trigger enabled</string>
+    <string name="edge_stopped">Edge trigger disabled</string>
+    <string name="replaced_via_a11y">Replaced in chat box</string>
+    <string name="copied_replace_fallback">Could not auto-replace. Translation copied to clipboard.</string>
 </resources>
 
 
