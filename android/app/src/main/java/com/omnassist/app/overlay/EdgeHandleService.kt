@@ -81,7 +81,8 @@ class EdgeHandleService : Service() {
                 MotionEvent.ACTION_UP -> {
                     if (!moved) {
                         pulse(view)
-                        launchAssistFromTrigger()
+                        runCatching { launchAssistFromTrigger() }
+                            .onFailure { Log.e(TAG, "edge tap launch failed", it) }
                     }
                     true
                 }
@@ -97,7 +98,7 @@ class EdgeHandleService : Service() {
             .onFailure {
                 Log.e(TAG, "addView failed", it)
                 running = false
-                stopSelf()
+                // keep sticky service; user can toggle from UI
             }
     }
 
@@ -149,12 +150,15 @@ class EdgeHandleService : Service() {
     }
 
     private fun pulse(view: View) {
-        val vib = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        if (Build.VERSION.SDK_INT >= 26) {
-            vib.vibrate(VibrationEffect.createOneShot(16, VibrationEffect.DEFAULT_AMPLITUDE))
-        } else {
-            @Suppress("DEPRECATION") vib.vibrate(16)
-        }
+        runCatching {
+            val vib = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            if (Build.VERSION.SDK_INT >= 26) {
+                vib.vibrate(VibrationEffect.createOneShot(16, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION") vib.vibrate(16)
+            }
+        }.onFailure { Log.w(TAG, "haptic failed", it) }
+
         view.alpha = 1f
         view.postDelayed({ view.alpha = 0.85f }, 120)
     }
