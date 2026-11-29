@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.omnassist.app.R
@@ -52,6 +53,7 @@ import com.omnassist.app.data.AssistSettings
 import com.omnassist.app.network.AssistAction
 import com.omnassist.app.network.AssistApi
 import com.omnassist.app.network.AssistResult
+import com.omnassist.app.util.MarkdownLite
 import kotlinx.coroutines.launch
 
 @Composable
@@ -275,7 +277,11 @@ private fun AssistPanelContent(
             }
             result.isNotBlank() -> {
                 Text(
-                    text = result,
+                    text = if (tab == AssistAction.EXPLAIN) {
+                        MarkdownLite.toAnnotated(result)
+                    } else {
+                        AnnotatedString(result)
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -308,7 +314,13 @@ private fun AssistPanelContent(
         ) {
             OutlinedButton(
                 onClick = {
-                    copyText(context, result.ifBlank { inputText })
+                    val raw = result.ifBlank { inputText }
+                    val toCopy = if (tab == AssistAction.EXPLAIN && result.isNotBlank()) {
+                        MarkdownLite.toAnnotated(raw).text
+                    } else {
+                        raw
+                    }
+                    copyText(context, toCopy)
                     Toast.makeText(context, context.getString(R.string.copied), Toast.LENGTH_SHORT).show()
                 },
                 enabled = result.isNotBlank() || selectedText.isNotBlank(),

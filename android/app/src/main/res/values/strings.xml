@@ -29,6 +29,7 @@
     <string name="ask_hint">Your question</string>
     <string name="copy">Copy</string>
     <string name="replace">Replace</string>
+    <string name="put_in_chat">Put in chat</string>
     <string name="share">Share</string>
     <string name="close">Close</string>
     <string name="copied">Copied</string>
@@ -67,9 +68,7 @@
     <string name="edge_notification_text">Tap edge handle in chat apps to open OmniAssist</string>
     <string name="input_text_label">Input / pasted text</string>
     <string name="err_no_input">No text detected. Type or paste your text.</string>
-    <string name="reply_en">Reply EN</string>
-    <string name="keys_ready">%1$d API key(s) ready</string>
-    <string name="keys_missing">No API keys — open OmniAssist, add keys, tap Save</string>
+    <string name="reply_en">→ English</string>
 </resources>
 
 

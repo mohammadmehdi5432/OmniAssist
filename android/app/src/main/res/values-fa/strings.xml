@@ -28,6 +28,7 @@
     <string name="ask_hint">سوالت</string>
     <string name="copy">کپی</string>
     <string name="replace">جایگزین</string>
+    <string name="put_in_chat">بگذار تو چت</string>
     <string name="share">اشتراک</string>
     <string name="close">بستن</string>
     <string name="copied">کپی شد</string>
@@ -66,9 +67,7 @@
     <string name="edge_notification_text">در اپ‌های چت روی نوار لبه بزن</string>
     <string name="input_text_label">متن ورودی / پیست‌شده</string>
     <string name="err_no_input">متنی پیدا نشد. خودت تایپ کن یا پیست کن.</string>
-    <string name="reply_en">پاسخ انگلیسی</string>
-    <string name="keys_ready">%1$d کلید آماده است</string>
-    <string name="keys_missing">کلیدی نیست — OmniAssist را باز کن، کلید بگذار و Save بزن</string>
+    <string name="reply_en">→ انگلیسی</string>
 </resources>
 
 

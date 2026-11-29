@@ -22,6 +22,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -29,10 +30,12 @@ import androidx.core.app.NotificationCompat
 import com.omnassist.app.OmniAccessibilityService
 import com.omnassist.app.OmniAssistApp
 import com.omnassist.app.R
+import com.omnassist.app.data.AssistSettings
 import com.omnassist.app.data.SettingsStore
 import com.omnassist.app.network.AssistAction
 import com.omnassist.app.network.AssistApi
 import com.omnassist.app.network.AssistResult
+import com.omnassist.app.util.MarkdownLite
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,8 +53,8 @@ class EdgeHandleService : Service() {
     private var panelRoot: View? = null
     private var panelInput: EditText? = null
     private var panelResult: TextView? = null
-    private var panelSubtitle: TextView? = null
     private var panelProgress: ProgressBar? = null
+    private var autoTranslateStarted = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -139,25 +142,29 @@ class EdgeHandleService : Service() {
 
     private fun showPanel(initialText: String) {
         if (panelRoot != null) {
-            if (initialText.isNotBlank()) panelInput?.setText(initialText)
-            refreshKeyStatus()
+            if (initialText.isNotBlank()) {
+                panelInput?.setText(initialText)
+                panelInput?.setSelection(initialText.length)
+                autoTranslateStarted = false
+                maybeAutoTranslate()
+            }
             panelInput?.requestFocus()
             return
         }
 
+        autoTranslateStarted = false
         val themed = ContextThemeWrapper(this, R.style.Theme_OmniAssist)
         val root = LayoutInflater.from(themed).inflate(R.layout.overlay_panel, null)
         val card = root.findViewById<View>(R.id.overlay_card)
         val input = root.findViewById<EditText>(R.id.overlay_input)
         val result = root.findViewById<TextView>(R.id.overlay_result)
-        val subtitle = root.findViewById<TextView>(R.id.overlay_subtitle)
         val progress = root.findViewById<ProgressBar>(R.id.overlay_progress)
         val btnTranslate = root.findViewById<Button>(R.id.btn_translate)
         val btnExplain = root.findViewById<Button>(R.id.btn_explain)
         val btnReply = root.findViewById<Button>(R.id.btn_reply)
         val btnCopy = root.findViewById<Button>(R.id.btn_copy)
         val btnReplace = root.findViewById<Button>(R.id.btn_replace)
-        val btnClose = root.findViewById<Button>(R.id.btn_close)
+        val btnClose = root.findViewById<ImageButton>(R.id.btn_close)
 
         root.setOnClickListener { dismissPanel() }
         card.setOnClickListener { /* block dismiss */ }
@@ -187,9 +194,7 @@ class EdgeHandleService : Service() {
         panelRoot = root
         panelInput = input
         panelResult = result
-        panelSubtitle = subtitle
         panelProgress = progress
-        refreshKeyStatus()
 
         if (input.text.isNullOrBlank()) {
             root.postDelayed({
@@ -199,16 +204,27 @@ class EdgeHandleService : Service() {
                     input.setText(clip)
                     input.setSelection(clip.length)
                 }
-            }, 150)
+                maybeAutoTranslate()
+            }, 120)
+        } else {
+            maybeAutoTranslate()
         }
 
         btnTranslate.setOnClickListener {
-            runAssist(input.text.toString(), AssistAction.TRANSLATE, null)
+            runAssist(input.text.toString(), AssistAction.TRANSLATE, renderMarkdown = false)
         }
         btnExplain.setOnClickListener {
-            runAssist(input.text.toString(), AssistAction.EXPLAIN, null)
+            runAssist(input.text.toString(), AssistAction.EXPLAIN, renderMarkdown = true)
         }
-        btnReply.setOnClickListener { runReplyEnglish(input.text.toString()) }
+        btnReply.setOnClickListener {
+            // User writes their own reply; we only translate it to English.
+            runAssist(
+                input.text.toString(),
+                AssistAction.TRANSLATE,
+                settingsOverride = { it.copy(targetLang = "English") },
+                renderMarkdown = false,
+            )
+        }
         btnCopy.setOnClickListener {
             val out = result.text?.toString().orEmpty()
             if (out.isBlank()) return@setOnClickListener
@@ -230,17 +246,17 @@ class EdgeHandleService : Service() {
         btnClose.setOnClickListener { dismissPanel() }
     }
 
-    private fun refreshKeyStatus() {
+    private fun maybeAutoTranslate() {
+        if (autoTranslateStarted) return
+        val text = panelInput?.text?.toString()?.trim().orEmpty()
+        if (text.isBlank()) return
         val settings = store.read()
-        val count = settings.apiKeys.size
-        panelSubtitle?.text = if (count == 0) {
-            getString(R.string.keys_missing)
-        } else {
-            getString(R.string.keys_ready, count)
+        if (settings.apiKeys.isEmpty()) {
+            setResultPlain(getString(R.string.err_no_keys))
+            return
         }
-        if (count == 0) {
-            panelResult?.text = getString(R.string.err_no_keys)
-        }
+        autoTranslateStarted = true
+        runAssist(text, AssistAction.TRANSLATE, renderMarkdown = false)
     }
 
     private fun mapError(code: String): String = when (code) {
@@ -250,52 +266,42 @@ class EdgeHandleService : Service() {
         else -> code
     }
 
-    private fun runReplyEnglish(text: String) {
+    private fun setResultPlain(text: String) {
+        panelResult?.text = text
+    }
+
+    private fun setResultContent(text: String, markdown: Boolean) {
+        val tv = panelResult ?: return
+        if (markdown) {
+            tv.text = MarkdownLite.toSpanned(text)
+        } else {
+            tv.text = text
+        }
+    }
+
+    private fun runAssist(
+        text: String,
+        action: AssistAction,
+        settingsOverride: ((AssistSettings) -> AssistSettings)? = null,
+        renderMarkdown: Boolean,
+    ) {
         val t = text.trim()
         if (t.isBlank()) {
-            panelResult?.text = getString(R.string.err_no_input)
+            setResultPlain(getString(R.string.err_no_input))
             return
         }
         val base = store.read()
         if (base.apiKeys.isEmpty()) {
-            panelResult?.text = getString(R.string.err_no_keys)
-            refreshKeyStatus()
+            setResultPlain(getString(R.string.err_no_keys))
             return
         }
-        val settings = base.copy(explainLang = "English", targetLang = "English")
-        val question =
-            "Write a natural English reply to this chat message. " +
-                "Output ONLY the ready-to-send English reply (no quotes, no explanation). " +
-                "Tone: ${settings.tone}."
+        val settings = settingsOverride?.invoke(base) ?: base
         panelProgress?.visibility = View.VISIBLE
-        panelResult?.text = ""
+        setResultPlain("")
         scope.launch {
-            when (val res = api.assist(settings, AssistAction.ASK, t, question)) {
-                is AssistResult.Ok -> panelResult?.text = res.text
-                is AssistResult.Err -> panelResult?.text = mapError(res.message)
-            }
-            panelProgress?.visibility = View.GONE
-        }
-    }
-
-    private fun runAssist(text: String, action: AssistAction, question: String?) {
-        val t = text.trim()
-        if (t.isBlank()) {
-            panelResult?.text = getString(R.string.err_no_input)
-            return
-        }
-        val settings = store.read()
-        if (settings.apiKeys.isEmpty()) {
-            panelResult?.text = getString(R.string.err_no_keys)
-            refreshKeyStatus()
-            return
-        }
-        panelProgress?.visibility = View.VISIBLE
-        panelResult?.text = ""
-        scope.launch {
-            when (val res = api.assist(settings, action, t, question)) {
-                is AssistResult.Ok -> panelResult?.text = res.text
-                is AssistResult.Err -> panelResult?.text = mapError(res.message)
+            when (val res = api.assist(settings, action, t, null)) {
+                is AssistResult.Ok -> setResultContent(res.text, renderMarkdown)
+                is AssistResult.Err -> setResultPlain(mapError(res.message))
             }
             panelProgress?.visibility = View.GONE
         }
@@ -306,8 +312,8 @@ class EdgeHandleService : Service() {
         panelRoot = null
         panelInput = null
         panelResult = null
-        panelSubtitle = null
         panelProgress = null
+        autoTranslateStarted = false
     }
 
     override fun onDestroy() {

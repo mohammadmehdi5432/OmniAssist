@@ -54,7 +54,7 @@ Rules:
 - Reply in {explain_lang}.
 - Be short and useful (chat-length, not an essay).
 - Cover: plain meaning, tone/feeling, any slang/idiom, and 1 tip if helpful.
-- Use plain text. Light markdown ok (**bold**, bullets). No HTML.
+- Use plain text with light markdown: **bold**, *italic*, short bullets. No HTML tags.
 """
     lang_note = f" (likely {source_lang})" if source_lang else ""
     user = f"Explain this chat message{lang_note}:\n\n{text}"
