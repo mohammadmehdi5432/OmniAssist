@@ -4,16 +4,17 @@ Open-source AI chat helper: select text in Telegram / WeChat / Tandem (or any ap
 
 - Your **Gemini API key stays on the device**
 - Requests go through a small **proxy** (Gemini geo/VPN limits hit the server, not the phone)
-- Android: system text menu (`ACTION_PROCESS_TEXT`) — no floating bubble, no custom keyboard
-- iOS: Apple Shortcuts (native Share Extension later) — see [`ios/README.md`](ios/README.md)
+- Android: edge overlay + text menu / share (APK on GitHub Releases)
+- iOS: **Apple Shortcuts** (no App Store) — see [`ios-shortcut/`](ios-shortcut/)
 
 ## Layout
 
 ```
-backend/     FastAPI Gemini proxy
-android/     Kotlin + Jetpack Compose
-ios/         Shortcuts setup (no App Store required)
-scripts/     smoke tests
+backend/        FastAPI Gemini proxy
+android/        Kotlin + Jetpack Compose
+ios-shortcut/   iPhone Shortcuts recipe + API contract (no App Store)
+ios/            pointer to ios-shortcut/
+scripts/        smoke tests
 ```
 
 ## Proxy (this VPS)
@@ -81,9 +82,19 @@ Open `android/` in Android Studio, or let GitHub Actions (`.github/workflows/and
 
 Set Proxy URL to `http://10.0.2.2:8787` (host loopback).
 
-## iOS
+## iOS (no App Store)
 
-See [`ios/README.md`](ios/README.md). Same proxy + same user API key. Back Tap or Share Sheet.
+iPhone cannot sideload like Android and cannot show an edge overlay over WeChat.
+
+Use **Apple Shortcuts** with the same proxy:
+
+→ **[`ios-shortcut/README.md`](ios-shortcut/README.md)**  
+→ Build steps: [`ios-shortcut/BUILD.md`](ios-shortcut/BUILD.md)  
+→ فارسی: [`ios-shortcut/README.fa.md`](ios-shortcut/README.fa.md)
+
+Flow: **Copy → Back Tap → Translate/Explain → Copy → Paste**.
+
+Public iCloud install link will be pasted into `ios-shortcut/README.md` once an iPhone contributor exports it ([`EXPORT_CHECKLIST.md`](ios-shortcut/EXPORT_CHECKLIST.md)).
 
 ## Trust model
 
