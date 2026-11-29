@@ -1,6 +1,8 @@
 package com.omnassist.app
 
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -105,6 +107,36 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
+                            val processOk = remember { TextMenuStatus.isProcessTextRegistered(this@MainActivity) }
+                            SectionCard(
+                                title = stringResource(R.string.access_title),
+                                subtitle = stringResource(R.string.access_body),
+                            ) {
+                                Text(
+                                    text = if (processOk) {
+                                        stringResource(R.string.access_status_ok)
+                                    } else {
+                                        stringResource(R.string.access_status_bad)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (processOk) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Button(
+                                    onClick = {
+                                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                ) {
+                                    Text(stringResource(R.string.access_enable))
+                                }
+                            }
+
                             SectionCard(title = stringResource(R.string.section_ui_lang)) {
                                 LocalePicker(selected = uiLocale) { locale ->
                                     uiLocale = locale

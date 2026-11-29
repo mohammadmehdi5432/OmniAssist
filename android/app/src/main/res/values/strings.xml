@@ -43,4 +43,12 @@
     <string name="locale_zh_hant">繁體中文</string>
     <string name="test_box_title">Try here</string>
     <string name="test_box_hint">Type, select all, then look for OmniAssist in the text menu.</string>
+    <string name="access_title">Why OmniAssist may be missing</string>
+    <string name="access_body">The system text menu (Cut/Copy) does NOT ask for permission. Yandex appears there without Allow. Sideloaded apps are often hidden by the phone in that menu.\n\nReliable way: enable Accessibility for OmniAssist (this IS the Allow screen), select text, then tap the Accessibility button on your navigation bar.</string>
+    <string name="access_enable">Enable Accessibility (Allow)</string>
+    <string name="access_status_ok">PROCESS_TEXT is registered in this APK.</string>
+    <string name="access_status_bad">PROCESS_TEXT not found — reinstall the APK.</string>
+    <string name="accessibility_description">OmniAssist reads the text you selected so it can translate or explain it. It only runs when you tap the Accessibility button.</string>
+    <string name="a11y_no_selection">Select some text first, then tap the Accessibility button.</string>
 </resources>
+

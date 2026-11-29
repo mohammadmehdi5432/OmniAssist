@@ -42,4 +42,12 @@
     <string name="locale_zh_hant">繁體中文</string>
     <string name="test_box_title">在此试用</string>
     <string name="test_box_hint">输入文字，全选，然后在文本菜单中找 OmniAssist。</string>
+    <string name="access_title">为什么菜单里没有 OmniAssist？</string>
+    <string name="access_body">系统的剪切/复制菜单不需要 Allow。Yandex 也是这样出现的。很多手机不会把侧载 APK 显示在该菜单中。\n\n可靠做法：开启 OmniAssist 无障碍（就是 Allow 页面），选中文字，再点导航栏的无障碍按钮。</string>
+    <string name="access_enable">开启无障碍（Allow）</string>
+    <string name="access_status_ok">此 APK 已注册 PROCESS_TEXT。</string>
+    <string name="access_status_bad">未找到 PROCESS_TEXT — 请重新安装 APK。</string>
+    <string name="accessibility_description">OmniAssist 会读取你选中的文字以便翻译或解释。仅在你点击无障碍按钮时工作。</string>
+    <string name="a11y_no_selection">请先选中文字，再点无障碍按钮。</string>
 </resources>
+
