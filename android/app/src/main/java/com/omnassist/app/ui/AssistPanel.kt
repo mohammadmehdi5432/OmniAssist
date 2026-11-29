@@ -61,7 +61,6 @@ fun AssistOverlay(
     settings: AssistSettings,
     api: AssistApi,
     onTextChanged: (String) -> Unit,
-    onTextChanged: (String) -> Unit,
     onReplace: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -104,7 +103,6 @@ private fun AssistPanelContent(
     readonly: Boolean,
     settings: AssistSettings,
     api: AssistApi,
-    onTextChanged: (String) -> Unit,
     onTextChanged: (String) -> Unit,
     onReplace: (String) -> Unit,
     onDismiss: () -> Unit,

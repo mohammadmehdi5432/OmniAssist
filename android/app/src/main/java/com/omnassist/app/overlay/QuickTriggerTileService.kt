@@ -18,9 +18,6 @@ class QuickTriggerTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val fromInput = OmniAccessibilityService.captureEditableTextOrSelection()
-        val text = if (fromInput.isNotBlank()) fromInput else EdgeAssistActivity.clipboardText(this)
-        if (text.isNotBlank()) {
-            EdgeAssistActivity.start(this, text)
-        }
+        EdgeAssistActivity.start(this, fromInput)
     }
 }
