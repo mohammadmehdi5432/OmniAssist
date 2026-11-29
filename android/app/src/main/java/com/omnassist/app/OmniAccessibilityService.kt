@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,6 +14,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
+import com.omnassist.app.util.ChatPlaceholders
 
 class OmniAccessibilityService : AccessibilityService() {
 
@@ -90,8 +92,17 @@ class OmniAccessibilityService : AccessibilityService() {
 
     private fun captureInputOrSelection(): String {
         findBestEditable()?.use { node ->
-            extractSelection(node)?.let { return it }
-            node.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+            extractSelection(node)?.let { sel ->
+                return ChatPlaceholders.realTextOrEmpty(sel)
+            }
+            val raw = node.text?.toString()?.trim().orEmpty()
+            if (raw.isBlank()) return ""
+            // Telegram/WeChat often report the hint ("پیام...") as text when empty.
+            if (Build.VERSION.SDK_INT >= 26) {
+                val hint = node.hintText?.toString()?.trim().orEmpty()
+                if (hint.isNotEmpty() && raw.equals(hint, ignoreCase = true)) return ""
+            }
+            return ChatPlaceholders.realTextOrEmpty(raw)
         }
         return ""
     }

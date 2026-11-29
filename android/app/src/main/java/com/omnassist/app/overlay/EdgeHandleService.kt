@@ -41,6 +41,7 @@ import com.omnassist.app.data.SettingsStore
 import com.omnassist.app.network.AssistAction
 import com.omnassist.app.network.AssistApi
 import com.omnassist.app.network.AssistResult
+import com.omnassist.app.util.ChatPlaceholders
 import com.omnassist.app.util.MarkdownLite
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -151,10 +152,11 @@ class EdgeHandleService : Service() {
     }
 
     private fun showPanel(initialText: String) {
+        val cleaned = ChatPlaceholders.realTextOrEmpty(initialText)
         if (panelRoot != null) {
-            if (initialText.isNotBlank()) {
-                panelInput?.setText(initialText)
-                panelInput?.setSelection(initialText.length)
+            if (cleaned.isNotBlank()) {
+                panelInput?.setText(cleaned)
+                panelInput?.setSelection(cleaned.length)
                 autoTranslateStarted = false
                 maybeAutoTranslate()
             }
@@ -199,9 +201,9 @@ class EdgeHandleService : Service() {
             input.requestFocus()
         }
 
-        if (initialText.isNotBlank()) {
-            input.setText(initialText)
-            input.setSelection(initialText.length)
+        if (cleaned.isNotBlank()) {
+            input.setText(cleaned)
+            input.setSelection(cleaned.length)
         }
         syncClearVisibility()
 
@@ -235,7 +237,7 @@ class EdgeHandleService : Service() {
         if (input.text.isNullOrBlank()) {
             root.postDelayed({
                 if (panelRoot == null) return@postDelayed
-                val clip = clipboardText(this)
+                val clip = ChatPlaceholders.realTextOrEmpty(clipboardText(this))
                 if (clip.isNotBlank() && input.text.isNullOrBlank()) {
                     input.setText(clip)
                     input.setSelection(clip.length)
