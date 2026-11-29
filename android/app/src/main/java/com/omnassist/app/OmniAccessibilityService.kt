@@ -3,7 +3,7 @@ package com.omnassist.app
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
-import android.os.Build
+import android.view.accessibility.AccessibilityButtonController
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
@@ -15,22 +15,34 @@ import android.widget.Toast
  */
 class OmniAccessibilityService : AccessibilityService() {
 
-    override fun onServiceConnected() {
-        serviceInfo = serviceInfo?.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON
-            if (Build.VERSION.SDK_INT >= 26) {
-                flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON
+    private val buttonCallback =
+        object : AccessibilityButtonController.AccessibilityButtonCallback() {
+            override fun onClicked(controller: AccessibilityButtonController) {
+                openWithSelection()
             }
         }
+
+    override fun onServiceConnected() {
+        serviceInfo = serviceInfo?.apply {
+            flags = flags or
+                AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON or
+                AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+        accessibilityButtonController.registerAccessibilityButtonCallback(buttonCallback)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Selection is read on accessibility-button click, not continuously.
-    }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() = Unit
 
-    override fun onAccessibilityButtonClicked() {
+    override fun onDestroy() {
+        runCatching {
+            accessibilityButtonController.unregisterAccessibilityButtonCallback(buttonCallback)
+        }
+        super.onDestroy()
+    }
+
+    private fun openWithSelection() {
         val text = findSelectedText()
         if (text.isBlank()) {
             Toast.makeText(this, getString(R.string.a11y_no_selection), Toast.LENGTH_SHORT).show()
@@ -49,13 +61,13 @@ class OmniAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return ""
         try {
             findSelection(root)?.let { return it }
-            // Fallback: focused editable / any selected child
             root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { focused ->
-                extractSelection(focused)?.let { return it }
-                focused.text?.toString()?.takeIf { it.isNotBlank() }?.let { return it }
-            }
-            root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let { focused ->
-                extractSelection(focused)?.let { return it }
+                try {
+                    extractSelection(focused)?.let { return it }
+                    focused.text?.toString()?.takeIf { it.isNotBlank() }?.let { return it }
+                } finally {
+                    focused.recycle()
+                }
             }
         } finally {
             root.recycle()
