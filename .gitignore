@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.egg-info/
+.pytest_cache/
+
+# Android / Gradle
+android/.gradle/
+android/local.properties
+android/**/build/
+android/**/.cxx/
+*.apk
+*.aab
+*.iml
+.idea/
+*.keystore
+
+# OS
+.DS_Store
+Thumbs.db

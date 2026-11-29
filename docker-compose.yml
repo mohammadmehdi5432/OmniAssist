@@ -1,0 +1,19 @@
+services:
+  proxy:
+    build: ./backend
+    container_name: omniassist-proxy
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    ports:
+      # Public bind so phones can hit the VPS IP; put nginx/TLS in front when you have a domain.
+      - "8787:8088"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Same pattern as OmniLingo: optional SOCKS (WARP) for Gemini egress.
+      # Set HTTPS_PROXY= (empty) in backend/.env to disable.
+      HTTPS_PROXY: ${HTTPS_PROXY-socks5h://host.docker.internal:40000}
+      HTTP_PROXY: ${HTTP_PROXY-socks5h://host.docker.internal:40000}
+      ALL_PROXY: ${ALL_PROXY-socks5h://host.docker.internal:40000}
+      NO_PROXY: localhost,127.0.0.1,::1
