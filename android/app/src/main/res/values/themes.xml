@@ -6,15 +6,17 @@
         <item name="android:windowLightStatusBar">true</item>
     </style>
 
-    <style name="Theme.OmniAssist.Transparent" parent="Theme.OmniAssist">
+    <!-- Used ONLY by PROCESS_TEXT / Share host. Keep parent as framework translucent
+         (not AppCompat) so OEMs reliably list the activity in the text toolbar. -->
+    <style name="Theme.Transparent" parent="@android:style/Theme.Translucent.NoTitleBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:backgroundDimEnabled">true</item>
         <item name="android:backgroundDimAmount">0.45</item>
         <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:colorBackgroundCacheHint">@null</item>
     </style>
 </resources>

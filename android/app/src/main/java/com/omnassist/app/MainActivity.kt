@@ -1,6 +1,7 @@
 package com.omnassist.app
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -134,6 +135,22 @@ class MainActivity : ComponentActivity() {
                                     shape = RoundedCornerShape(14.dp),
                                 ) {
                                     Text(stringResource(R.string.access_enable))
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = {
+                                        val uri = Uri.fromParts("package", packageName, null)
+                                        startActivity(
+                                            Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                uri,
+                                            ),
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                ) {
+                                    Text(stringResource(R.string.access_xiaomi))
                                 }
                             }
 

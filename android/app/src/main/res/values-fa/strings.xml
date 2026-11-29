@@ -42,12 +42,14 @@
     <string name="locale_zh_hant">繁體中文</string>
     <string name="test_box_title">اینجا تست کن</string>
     <string name="test_box_hint">بنویس، همه را انتخاب کن، بعد در منوی متن دنبال OmniAssist بگرد.</string>
-    <string name="access_title">چرا OmniAssist در منو نیست؟</string>
-    <string name="access_body">منوی برش/کپی مجوز Allow نمی‌خواهد. یاندکس هم بدون Allow می‌آید. خیلی وقت‌ها گوشی اپ‌های نصب‌شده از فایل APK را در آن منو نشان نمی‌دهد.\n\nراه مطمئن: دسترسی‌پذیری OmniAssist را روشن کن (همان صفحه Allow)، متن را انتخاب کن، بعد دکمه Accessibility پایین صفحه را بزن.</string>
-    <string name="access_enable">فعال‌سازی دسترسی‌پذیری (Allow)</string>
+    <string name="access_title">منوی متن + تنظیمات شیائومی</string>
+    <string name="access_body">۱) نسخه قبلی را پاک کن، این بیلد را نصب کن، یک‌بار اپ را باز کن.\n۲) متن را Select کن → ⋮ — باید OmniAssist کنار Yandex/Acrobat بیاید.\n۳) مسیر Accessibility: برنامه‌های بارگیری‌شده → OmniAssist → هم سرویس و هم میانبر را روشن کن.\n۴) شیائومی: برنامه‌ها → مدیریت برنامه‌ها → OmniAssist → سایر مجوزها → «نمایش پنجره‌های بازشو» را Always allow کن (هر دو گزینه).</string>
+    <string name="access_enable">باز کردن تنظیمات دسترسی‌پذیری</string>
+    <string name="access_xiaomi">مجوزهای اپ (شیائومی)</string>
     <string name="access_status_ok">PROCESS_TEXT داخل این APK ثبت شده.</string>
     <string name="access_status_bad">PROCESS_TEXT پیدا نشد — APK را دوباره نصب کن.</string>
-    <string name="accessibility_description">OmniAssist متن انتخاب‌شده را می‌خواند تا ترجمه یا توضیح بدهد. فقط وقتی دکمه Accessibility را بزنی فعال می‌شود.</string>
+    <string name="accessibility_description">OmniAssist متن انتخاب‌شده را می‌خواند تا ترجمه یا توضیح بدهد. فقط با دکمه/میانبر Accessibility فعال می‌شود.</string>
     <string name="a11y_no_selection">اول متن را انتخاب کن، بعد دکمه Accessibility را بزن.</string>
 </resources>
+
 

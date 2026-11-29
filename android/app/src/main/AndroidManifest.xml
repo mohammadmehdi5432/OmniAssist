@@ -26,19 +26,30 @@
             </intent-filter>
         </activity>
 
-        <!-- Hardcoded English label so OEM text menus always show a visible name -->
+        <!-- PROCESS_TEXT only — separate activity, separate filter, text/plain exact -->
         <activity
             android:name=".ProcessTextActivity"
-            android:exported="true"
             android:label="OmniAssist"
-            android:theme="@style/Theme.OmniAssist.Transparent"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Transparent"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter android:label="OmniAssist">
+            <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <intent-filter android:label="OmniAssist">
+        </activity>
+
+        <!-- Share sheet fallback (not mixed into PROCESS_TEXT filter) -->
+        <activity
+            android:name=".ShareAssistActivity"
+            android:label="OmniAssist"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Transparent"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />

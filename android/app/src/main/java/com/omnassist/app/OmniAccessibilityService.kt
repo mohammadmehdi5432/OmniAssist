@@ -52,7 +52,11 @@ class OmniAccessibilityService : AccessibilityService() {
             action = Intent.ACTION_PROCESS_TEXT
             putExtra(Intent.EXTRA_PROCESS_TEXT, text)
             putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+            )
         }
         startActivity(intent)
     }
