@@ -2,8 +2,6 @@ package com.omnassist.app.overlay
 
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.omnassist.app.EdgeAssistActivity
-import com.omnassist.app.OmniAccessibilityService
 
 class QuickTriggerTileService : TileService() {
 
@@ -17,7 +15,6 @@ class QuickTriggerTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val fromInput = OmniAccessibilityService.captureEditableTextOrSelection()
-        EdgeAssistActivity.start(this, fromInput)
+        EdgeHandleService.trigger(this)
     }
 }

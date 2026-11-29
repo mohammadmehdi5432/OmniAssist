@@ -66,6 +66,7 @@
     <string name="edge_notification_text">در اپ‌های چت روی نوار لبه بزن</string>
     <string name="input_text_label">متن ورودی / پیست‌شده</string>
     <string name="err_no_input">متنی پیدا نشد. خودت تایپ کن یا پیست کن.</string>
+    <string name="reply_en">پاسخ انگلیسی</string>
 </resources>
 
 

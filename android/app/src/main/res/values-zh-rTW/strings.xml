@@ -50,6 +50,7 @@
     <string name="access_status_bad">找不到 PROCESS_TEXT — 請重新安裝 APK。</string>
     <string name="accessibility_description">OmniAssist 會讀取你選取的文字以便翻譯或解釋。僅在點輔助使用按鈕／捷徑時運作。</string>
     <string name="a11y_no_selection">請先選取文字，再點輔助使用按鈕。</string>
+    <string name="reply_en">英文回覆</string>
 </resources>
 
 

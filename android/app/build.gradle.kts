@@ -12,18 +12,31 @@ android {
         applicationId = "com.omnassist.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.4.4"
+        versionCode = 11
+        versionName = "0.4.5"
         resourceConfigurations += listOf("en", "fa", "zh-rCN", "zh-rTW")
+    }
+
+    signingConfigs {
+        create("stable") {
+            storeFile = file("../keystore/omnassist.jks")
+            storePassword = "omnassist123"
+            keyAlias = "omnassist"
+            keyPassword = "omnassist123"
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("stable")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("stable")
         }
     }
 
