@@ -189,7 +189,15 @@ class MainActivity : AppCompatActivity() {
                             SectionCard(title = stringResource(R.string.section_ui_lang)) {
                                 LocalePicker(selected = uiLocale) { locale ->
                                     uiLocale = locale
-                                    persist(nextLocale = locale)
+                                    // Persian UI → default translate target to Persian if still English.
+                                    val nextTarget =
+                                        if (locale == AppLocale.PERSIAN && targetLang == "English") {
+                                            targetLang = "Persian"
+                                            "Persian"
+                                        } else {
+                                            targetLang
+                                        }
+                                    persist(nextLocale = locale, nextTarget = nextTarget)
                                     AppCompatDelegate.setApplicationLocales(
                                         LocaleListCompat.forLanguageTags(locale.tag),
                                     )

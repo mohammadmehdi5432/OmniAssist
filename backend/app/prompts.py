@@ -8,9 +8,32 @@ TONE_HINTS = {
     "neutral": "clear and neutral, neither stiff nor slangy",
 }
 
+# Explicit specs reduce Gemini defaulting CJK → English.
+LANG_SPECS: dict[str, str] = {
+    "auto": "auto-detect the input language",
+    "Persian": "Persian (Farsi / فارسی) written in Perso-Arabic script. NOT English. NOT Latin transliteration.",
+    "English": "English",
+    "Chinese (Simplified)": "Simplified Chinese (简体中文)",
+    "Chinese (Traditional)": "Traditional Chinese (繁體中文)",
+    "Arabic": "Arabic (العربية) in Arabic script",
+    "Russian": "Russian (Русский) in Cyrillic",
+    "Turkish": "Turkish",
+    "German": "German",
+    "French": "French",
+    "Spanish": "Spanish",
+    "Italian": "Italian",
+    "Japanese": "Japanese (日本語)",
+    "Korean": "Korean (한국어)",
+}
+
 
 def _tone_line(tone: str) -> str:
     return TONE_HINTS.get(tone, TONE_HINTS["casual"])
+
+
+def _lang(name: str) -> str:
+    key = (name or "").strip()
+    return LANG_SPECS.get(key, key or "auto-detect")
 
 
 def build_translate_prompt(
@@ -21,26 +44,31 @@ def build_translate_prompt(
     tone: str,
     context: str | None = None,
 ) -> tuple[str, str]:
-    system = f"""You are a chat translator/rewriter for messaging apps (Telegram, WeChat, Tandem, WhatsApp).
+    src = _lang(source_lang)
+    tgt = _lang(target_lang)
+    system = f"""You are a chat translator for messaging apps (Telegram, WeChat, Tandem, WhatsApp).
 
 Rules:
-- Output ONLY the translated/rewritten message. No quotes, no labels, no explanations.
-- CRITICAL: The output MUST be in {target_lang}. Never leave it in the source language.
-- If source is "auto", detect the input language, then translate into {target_lang}.
+- Output ONLY the translated message. No quotes, no labels, no explanations.
+- HARD RULE: Every word of the output MUST be in this language: {tgt}
+- If the target is Persian, write فارسی with Persian letters. Never answer in English unless the target is English.
+- If the source is Chinese (any variety) and the target is Persian, translate Chinese → Persian directly. Do not go through English as the final output.
+- If source is auto-detect, detect the input language, then translate into the target.
 - Keep meaning, emoji, and @mentions. Preserve line breaks when useful.
 - Prefer natural spoken chat, not textbook translation.
 - Tone: {_tone_line(tone)}.
-- If source and target are the same language, polish grammar and make it sound native in that language.
+- If source and target are the same language, polish grammar in that same language.
 - Never refuse ordinary friendly chat. Never add moral lectures.
 """
     user_parts = [
-        f"Source language: {source_lang}",
-        f"Target language (REQUIRED output language): {target_lang}",
+        f"Source: {src}",
+        f"TARGET OUTPUT LANGUAGE (mandatory): {tgt}",
         f"Tone: {tone}",
+        "Reminder: final answer language = TARGET only.",
     ]
     if context and context.strip():
         user_parts.append(f"Optional conversation context:\n{context.strip()}")
-    user_parts.append(f"Message to translate into {target_lang}:\n{text}")
+    user_parts.append(f"Translate into TARGET:\n{text}")
     return system, "\n\n".join(user_parts)
 
 
@@ -50,12 +78,13 @@ def build_explain_prompt(
     explain_lang: str,
     source_lang: str | None = None,
 ) -> tuple[str, str]:
+    explain = _lang(explain_lang)
     system = f"""You explain chat messages for language learners on a phone screen.
 
 Rules:
-- Reply entirely in {explain_lang}.
+- Reply entirely in: {explain}
 - Be VERY short: max 4 short lines, under ~70 words. No essays, no filler, no repeating the original at length.
-- Use this compact structure (labels translated into {explain_lang}):
+- Use this compact structure (labels translated into the reply language):
   **Meaning:** one clear line
   **Tone:** one short line
   **Tip:** optional one slang/usage tip (omit if nothing useful)
@@ -73,15 +102,16 @@ def build_ask_prompt(
     reply_lang: str,
     target_lang: str | None = None,
 ) -> tuple[str, str]:
+    reply = _lang(reply_lang)
     system = f"""You help with chat messages across languages.
 
 Rules:
-- Reply in {reply_lang}.
+- Reply in: {reply}
 - Stay focused on the selected text and the user's question.
 - If they ask for a rewrite, give the ready-to-send text first, then a brief note.
 - Keep answers concise for mobile.
 """
     parts = [f"Selected text:\n{text}", f"Question:\n{question}"]
     if target_lang:
-        parts.append(f"Preferred target language when rewriting: {target_lang}")
+        parts.append(f"Preferred target language when rewriting: {_lang(target_lang)}")
     return system, "\n\n".join(parts)

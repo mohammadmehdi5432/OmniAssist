@@ -45,10 +45,16 @@ class SettingsStore(context: Context) {
         return AssistSettings(
             apiKeys = parseKeys(keysRaw),
             sourceLang = prefs.getString(KEY_SOURCE, "auto") ?: "auto",
-            targetLang = prefs.getString(KEY_TARGET, "English") ?: "English",
+            // Default target follows UI locale so Persian UI → translate into Persian.
+            targetLang = prefs.getString(KEY_TARGET, null)
+                ?: if (AppLocale.fromTag(prefs.getString(KEY_UI_LOCALE, "fa")) == AppLocale.PERSIAN) {
+                    "Persian"
+                } else {
+                    "English"
+                },
             explainLang = prefs.getString(KEY_EXPLAIN, "Persian") ?: "Persian",
             tone = prefs.getString(KEY_TONE, "casual") ?: "casual",
-            uiLocale = AppLocale.fromTag(prefs.getString(KEY_UI_LOCALE, "en")),
+            uiLocale = AppLocale.fromTag(prefs.getString(KEY_UI_LOCALE, "fa")),
             edgeEnabled = prefs.getBoolean(KEY_EDGE_ENABLED, false),
         )
     }

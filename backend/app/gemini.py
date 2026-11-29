@@ -40,7 +40,8 @@ async def generate(
             contents=user,
             config=types.GenerateContentConfig(
                 system_instruction=system,
-                temperature=0.4,
+                # Lower temp follows language instructions more reliably (esp. CJK → Persian).
+                temperature=0.2,
             ),
         )
     except Exception as exc:  # noqa: BLE001 — surface provider errors cleanly

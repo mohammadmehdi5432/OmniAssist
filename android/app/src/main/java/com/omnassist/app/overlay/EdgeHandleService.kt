@@ -255,13 +255,15 @@ class EdgeHandleService : Service() {
         btnReplace.setOnClickListener {
             val out = result.text?.toString().orEmpty()
             if (out.isBlank()) return@setOnClickListener
-            val replaced = OmniAccessibilityService.replaceInFocusedInput(this, out)
-            if (replaced) {
-                Toast.makeText(this, getString(R.string.replaced_via_a11y), Toast.LENGTH_SHORT).show()
-                dismissPanel()
-            } else {
-                copyText(out)
-                Toast.makeText(this, getString(R.string.copied_replace_fallback), Toast.LENGTH_LONG).show()
+            // Clipboard backup + close overlay so chat field can regain focus.
+            copyText(out)
+            dismissPanel()
+            OmniAccessibilityService.replaceAfterDelay(this, out, 400L) { replaced ->
+                if (replaced) {
+                    Toast.makeText(this, getString(R.string.replaced_via_a11y), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, getString(R.string.copied_replace_fallback), Toast.LENGTH_LONG).show()
+                }
             }
         }
         btnClose.setOnClickListener { dismissPanel() }

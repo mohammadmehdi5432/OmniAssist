@@ -66,17 +66,23 @@ internal fun ComponentActivity.hostAssistUi(
                         return@AssistOverlay
                     }
 
-                    if (enableAccessibilityReplace) {
-                        val ok = OmniAccessibilityService.replaceInFocusedInput(this, rewritten)
-                        if (ok) {
-                            Toast.makeText(this, getString(R.string.replaced_via_a11y), Toast.LENGTH_SHORT).show()
-                            finish()
-                            return@AssistOverlay
-                        }
-                    }
-
                     val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("OmniAssist", rewritten))
+
+                    if (enableAccessibilityReplace && OmniAccessibilityService.isConnected()) {
+                        val appCtx = applicationContext
+                        finish()
+                        OmniAccessibilityService.replaceAfterDelay(appCtx, rewritten, 400L) { ok ->
+                            val msg = if (ok) {
+                                appCtx.getString(R.string.replaced_via_a11y)
+                            } else {
+                                appCtx.getString(R.string.copied_replace_fallback)
+                            }
+                            Toast.makeText(appCtx, msg, Toast.LENGTH_LONG).show()
+                        }
+                        return@AssistOverlay
+                    }
+
                     Toast.makeText(this, getString(R.string.copied_replace_fallback), Toast.LENGTH_LONG).show()
                     finish()
                 },

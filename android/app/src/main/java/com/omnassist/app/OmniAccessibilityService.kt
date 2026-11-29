@@ -7,8 +7,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 
 class OmniAccessibilityService : AccessibilityService() {
@@ -23,19 +26,37 @@ class OmniAccessibilityService : AccessibilityService() {
 
         fun replaceInFocusedInput(context: Context, text: String): Boolean {
             val service = instance ?: return false
-            return service.replaceFocusedInputInternal(context, text)
+            return service.replaceEditableInternal(context, text)
+        }
+
+        /**
+         * Dismissing the overlay first is required — otherwise FOCUS_INPUT is our own EditText.
+         */
+        fun replaceAfterDelay(
+            context: Context,
+            text: String,
+            delayMs: Long = 350L,
+            onDone: (Boolean) -> Unit,
+        ) {
+            val service = instance
+            if (service == null) {
+                onDone(false)
+                return
+            }
+            Handler(Looper.getMainLooper()).postDelayed({
+                onDone(service.replaceEditableInternal(context, text))
+            }, delayMs)
         }
 
         fun isConnected(): Boolean = instance != null
     }
 
-
     override fun onServiceConnected() {
         instance = this
         serviceInfo = serviceInfo?.apply {
-            flags = flags or
-                AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON or
-                AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            // Do NOT request accessibility button — keep only window retrieval.
+            flags = (flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS) and
+                AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON.inv()
         }
     }
 
@@ -68,66 +89,98 @@ class OmniAccessibilityService : AccessibilityService() {
     }
 
     private fun captureInputOrSelection(): String {
-        val root = rootInActiveWindow ?: return ""
-        try {
-            root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { focused ->
-                try {
-                    extractSelection(focused)?.let { return it }
-                    focused.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
-                } finally {
-                    focused.recycle()
-                }
-            }
-            findSelection(root)?.let { return it }
-        } finally {
-            root.recycle()
+        findBestEditable()?.use { node ->
+            extractSelection(node)?.let { return it }
+            node.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
         }
         return ""
     }
 
-    private fun replaceFocusedInputInternal(context: Context, text: String): Boolean {
-        val root = rootInActiveWindow ?: return false
-        try {
-            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-            try {
-                val setArgs = Bundle().apply {
-                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
-                }
-                val setDone = focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)
-                if (setDone) return true
+    private fun replaceEditableInternal(context: Context, text: String): Boolean {
+        val target = findBestEditable() ?: return false
+        target.use { node ->
+            // Focus the chat field first (overlay had stolen focus).
+            node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
 
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("OmniAssist", text))
-
-                val full = focused.text?.length ?: 0
-                if (full > 0) {
-                    val sel = Bundle().apply {
-                        putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
-                        putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, full)
-                    }
-                    focused.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)
-                }
-                val pasteDone = focused.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-                return pasteDone
-            } finally {
-                focused.recycle()
+            val setArgs = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
             }
-        } finally {
-            root.recycle()
+            if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)) {
+                return true
+            }
+
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("OmniAssist", text))
+
+            val full = node.text?.length ?: 0
+            if (full > 0) {
+                val sel = Bundle().apply {
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, full)
+                }
+                node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)
+            }
+            if (node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
+                return true
+            }
+
+            // Some IMEs need a second paste attempt after focus settles.
+            return node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
         }
     }
 
-    private fun findSelection(node: AccessibilityNodeInfo): String? {
-        extractSelection(node)?.let { return it }
+    private fun findBestEditable(): AccessibilityNodeInfo? {
+        val myPkg = packageName
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+
+        // Prefer application windows that are not OmniAssist.
+        windows?.forEach { window ->
+            if (window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return@forEach
+            val root = window.root ?: return@forEach
+            try {
+                if (root.packageName?.toString() == myPkg) return@forEach
+                collectEditables(root, candidates)
+            } finally {
+                root.recycle()
+            }
+        }
+
+        if (candidates.isEmpty()) {
+            val root = rootInActiveWindow
+            if (root != null) {
+                try {
+                    if (root.packageName?.toString() != myPkg) {
+                        collectEditables(root, candidates)
+                    }
+                } finally {
+                    root.recycle()
+                }
+            }
+        }
+
+        if (candidates.isEmpty()) return null
+
+        val focused = candidates.firstOrNull { it.isFocused }
+        val chosen = focused ?: candidates.maxByOrNull { it.text?.length ?: 0 } ?: candidates.first()
+        // Return a copy; recycle the rest.
+        val result = AccessibilityNodeInfo.obtain(chosen)
+        candidates.forEach { it.recycle() }
+        return result
+    }
+
+    private fun collectEditables(node: AccessibilityNodeInfo, out: MutableList<AccessibilityNodeInfo>) {
+        if (node.isEditable && node.isVisibleToUser) {
+            out.add(AccessibilityNodeInfo.obtain(node))
+        }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
             try {
-                findSelection(child)?.let { return it }
+                collectEditables(child, out)
             } finally {
                 child.recycle()
             }
         }
-        return null
     }
 
     private fun extractSelection(node: AccessibilityNodeInfo): String? {
@@ -139,5 +192,13 @@ class OmniAccessibilityService : AccessibilityService() {
             return text.substring(start, end).trim().ifBlank { null }
         }
         return null
+    }
+
+    private inline fun <T> AccessibilityNodeInfo.use(block: (AccessibilityNodeInfo) -> T): T {
+        try {
+            return block(this)
+        } finally {
+            recycle()
+        }
     }
 }
