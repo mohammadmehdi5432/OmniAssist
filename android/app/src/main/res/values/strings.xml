@@ -57,6 +57,14 @@
     <string name="edge_stopped">Edge trigger disabled</string>
     <string name="replaced_via_a11y">Replaced in chat box</string>
     <string name="copied_replace_fallback">Could not auto-replace. Translation copied to clipboard.</string>
+    <string name="status_overlay">Overlay permission</string>
+    <string name="status_edge_running">Edge service running</string>
+    <string name="status_accessibility">Accessibility service</string>
+    <string name="edge_toggle">Edge handle switch</string>
+    <string name="edge_channel_name">OmniAssist edge</string>
+    <string name="edge_channel_desc">Keeps edge trigger alive across chat apps</string>
+    <string name="edge_notification_title">OmniAssist edge is on</string>
+    <string name="edge_notification_text">Tap edge handle in chat apps to open OmniAssist</string>
 </resources>
 
 

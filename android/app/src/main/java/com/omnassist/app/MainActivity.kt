@@ -1,9 +1,11 @@
 package com.omnassist.app
 
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.text.TextUtils
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -45,8 +47,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -64,6 +69,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.omnassist.app.data.AppLocale
 import com.omnassist.app.data.LANGUAGE_OPTIONS
 import com.omnassist.app.data.TONE_OPTIONS
@@ -71,6 +78,8 @@ import com.omnassist.app.overlay.EdgeHandleService
 import com.omnassist.app.ui.theme.OmniAssistTheme
 
 class MainActivity : ComponentActivity() {
+    private var awaitingOverlayGrant: Boolean = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -87,11 +96,40 @@ class MainActivity : ComponentActivity() {
                 var showKeys by remember { mutableStateOf(false) }
                 val keys = remember {
                     mutableStateListOf<String>().also { list ->
-                        if (initial.apiKeys.isEmpty()) list.add("")
-                        else list.addAll(initial.apiKeys)
+                        if (initial.apiKeys.isEmpty()) list.add("") else list.addAll(initial.apiKeys)
                     }
                 }
                 var testText by remember { mutableStateOf("") }
+
+                var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(this@MainActivity)) }
+                var edgeRunning by remember { mutableStateOf(EdgeHandleService.isRunning()) }
+                var accessibilityEnabled by remember { mutableStateOf(isAccessibilityEnabled()) }
+                var processOk by remember { mutableStateOf(TextMenuStatus.isProcessTextRegistered(this@MainActivity)) }
+
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            overlayGranted = Settings.canDrawOverlays(this@MainActivity)
+                            accessibilityEnabled = isAccessibilityEnabled()
+                            edgeRunning = EdgeHandleService.isRunning()
+                            processOk = TextMenuStatus.isProcessTextRegistered(this@MainActivity)
+
+                            if (awaitingOverlayGrant && overlayGranted) {
+                                EdgeHandleService.start(this@MainActivity)
+                                edgeRunning = true
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    getString(R.string.edge_started),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                            awaitingOverlayGrant = false
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -109,25 +147,60 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            val processOk = remember { TextMenuStatus.isProcessTextRegistered(this@MainActivity) }
                             SectionCard(
                                 title = stringResource(R.string.access_title),
                                 subtitle = stringResource(R.string.access_body),
                             ) {
-                                Text(
-                                    text = if (processOk) {
-                                        stringResource(R.string.access_status_ok)
-                                    } else {
-                                        stringResource(R.string.access_status_bad)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (processOk) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.error
-                                    },
+                                StatusLine(
+                                    label = stringResource(R.string.status_overlay),
+                                    ok = overlayGranted,
                                 )
-                                Spacer(Modifier.height(12.dp))
+                                StatusLine(
+                                    label = stringResource(R.string.status_edge_running),
+                                    ok = edgeRunning,
+                                )
+                                StatusLine(
+                                    label = stringResource(R.string.status_accessibility),
+                                    ok = accessibilityEnabled,
+                                )
+                                StatusLine(
+                                    label = if (processOk) stringResource(R.string.access_status_ok)
+                                    else stringResource(R.string.access_status_bad),
+                                    ok = processOk,
+                                )
+
+                                Spacer(Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(stringResource(R.string.edge_toggle))
+                                    Switch(
+                                        checked = edgeRunning,
+                                        onCheckedChange = { on ->
+                                            if (on) {
+                                                if (!Settings.canDrawOverlays(this@MainActivity)) {
+                                                    awaitingOverlayGrant = true
+                                                    startActivity(
+                                                        Intent(
+                                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                            Uri.parse("package:$packageName"),
+                                                        ),
+                                                    )
+                                                } else {
+                                                    EdgeHandleService.start(this@MainActivity)
+                                                    edgeRunning = true
+                                                }
+                                            } else {
+                                                EdgeHandleService.stop(this@MainActivity)
+                                                edgeRunning = false
+                                            }
+                                        },
+                                    )
+                                }
+
+                                Spacer(Modifier.height(8.dp))
                                 Button(
                                     onClick = {
                                         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -137,60 +210,17 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     Text(stringResource(R.string.access_enable))
                                 }
+
                                 Spacer(Modifier.height(8.dp))
                                 OutlinedButton(
                                     onClick = {
                                         val uri = Uri.fromParts("package", packageName, null)
-                                        startActivity(
-                                            Intent(
-                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                uri,
-                                            ),
-                                        )
+                                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(14.dp),
                                 ) {
                                     Text(stringResource(R.string.access_xiaomi))
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Button(
-                                    onClick = {
-                                        if (!Settings.canDrawOverlays(this@MainActivity)) {
-                                            startActivity(
-                                                Intent(
-                                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                    Uri.parse("package:$packageName"),
-                                                ),
-                                            )
-                                        } else {
-                                            EdgeHandleService.start(this@MainActivity)
-                                            Toast.makeText(
-                                                this@MainActivity,
-                                                getString(R.string.edge_started),
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                ) {
-                                    Text(stringResource(R.string.edge_start))
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                OutlinedButton(
-                                    onClick = {
-                                        EdgeHandleService.stop(this@MainActivity)
-                                        Toast.makeText(
-                                            this@MainActivity,
-                                            getString(R.string.edge_stopped),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                ) {
-                                    Text(stringResource(R.string.edge_stop))
                                 }
                             }
 
@@ -240,11 +270,7 @@ class MainActivity : ComponentActivity() {
                                         singleLine = true,
                                         label = { Text(stringResource(R.string.key_label, index + 1)) },
                                         placeholder = { Text(stringResource(R.string.key_placeholder)) },
-                                        visualTransformation = if (showKeys) {
-                                            VisualTransformation.None
-                                        } else {
-                                            PasswordVisualTransformation()
-                                        },
+                                        visualTransformation = if (showKeys) VisualTransformation.None else PasswordVisualTransformation(),
                                         trailingIcon = {
                                             if (keys.size > 1) {
                                                 IconButton(onClick = { keys.removeAt(index) }) {
@@ -298,29 +324,11 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            SectionCard(title = stringResource(R.string.how_title)) {
-                                Text("1. ${stringResource(R.string.how_1)}", style = MaterialTheme.typography.bodyMedium)
-                                Spacer(Modifier.height(6.dp))
-                                Text("2. ${stringResource(R.string.how_2)}", style = MaterialTheme.typography.bodyMedium)
-                                Spacer(Modifier.height(6.dp))
-                                Text("3. ${stringResource(R.string.how_3)}", style = MaterialTheme.typography.bodyMedium)
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    stringResource(R.string.how_tip),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-
                             Button(
                                 onClick = {
                                     val cleaned = keys.map { it.trim() }.filter { it.isNotEmpty() }
                                     if (cleaned.isEmpty()) {
-                                        Toast.makeText(
-                                            this@MainActivity,
-                                            getString(R.string.err_no_keys),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
+                                        Toast.makeText(this@MainActivity, getString(R.string.err_no_keys), Toast.LENGTH_SHORT).show()
                                         return@Button
                                     }
                                     store.save(
@@ -333,26 +341,16 @@ class MainActivity : ComponentActivity() {
                                             uiLocale = uiLocale,
                                         ),
                                     )
-                                    keys.clear()
-                                    keys.addAll(cleaned)
-                                    Toast.makeText(
-                                        this@MainActivity,
-                                        getString(R.string.saved),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
+                                    keys.clear(); keys.addAll(cleaned)
+                                    Toast.makeText(this@MainActivity, getString(R.string.saved), Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(52.dp),
                                 shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                ),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             ) {
-                                Text(
-                                    stringResource(R.string.save),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
+                                Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge)
                             }
                             Spacer(Modifier.height(24.dp))
                         }
@@ -360,6 +358,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun isAccessibilityEnabled(): Boolean {
+        val expected = ComponentName(this, OmniAccessibilityService::class.java).flattenToString()
+        val enabled = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ) ?: return false
+        val splitter = TextUtils.SimpleStringSplitter(':').apply { setString(enabled) }
+        return splitter.asSequence().any { it.equals(expected, ignoreCase = true) }
+    }
+}
+
+@Composable
+private fun StatusLine(label: String, ok: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (ok) "✅" else "❌")
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -369,9 +386,7 @@ private fun HeaderBand() {
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF0B1F33), Color(0xFF163A66), Color(0xFF2F6FED)),
-                ),
+                Brush.linearGradient(listOf(Color(0xFF0B1F33), Color(0xFF163A66), Color(0xFF2F6FED))),
             )
             .statusBarsPadding()
             .padding(horizontal = 20.dp, vertical = 22.dp),
@@ -436,20 +451,14 @@ private fun LocalePicker(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
         Triple(AppLocale.ZH_HANS, "🇨🇳", stringResource(R.string.locale_zh_hans)),
         Triple(AppLocale.ZH_HANT, "🇹🇼", stringResource(R.string.locale_zh_hant)),
     )
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (locale, flag, label) ->
-            val selectedChip = selected == locale
             FilterChip(
-                selected = selectedChip,
+                selected = selected == locale,
                 onClick = { onSelect(locale) },
                 label = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(flag, fontSize = 16.sp)
-                        Spacer(Modifier.width(6.dp))
-                        Text(label)
+                        Text(flag, fontSize = 16.sp); Spacer(Modifier.width(6.dp)); Text(label)
                     }
                 },
                 shape = RoundedCornerShape(22.dp),
@@ -464,15 +473,8 @@ private fun LocalePicker(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChipGrid(
-    options: List<String>,
-    selected: String,
-    onSelect: (String) -> Unit,
-) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+private fun ChipGrid(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
             FilterChip(
                 selected = option.equals(selected, ignoreCase = true),

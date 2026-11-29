@@ -56,6 +56,14 @@
     <string name="edge_stopped">نوار لبه غیرفعال شد</string>
     <string name="replaced_via_a11y">در باکس چت جایگزین شد</string>
     <string name="copied_replace_fallback">جایگزینی خودکار نشد؛ ترجمه کپی شد.</string>
+    <string name="status_overlay">مجوز نمایش روی برنامه‌ها</string>
+    <string name="status_edge_running">سرویس نوار لبه</string>
+    <string name="status_accessibility">سرویس دسترسی‌پذیری</string>
+    <string name="edge_toggle">سوییچ نوار لبه</string>
+    <string name="edge_channel_name">نوار OmniAssist</string>
+    <string name="edge_channel_desc">برای زنده ماندن تریگر در اپ‌های چت</string>
+    <string name="edge_notification_title">نوار OmniAssist فعاله</string>
+    <string name="edge_notification_text">در اپ‌های چت روی نوار لبه بزن</string>
 </resources>
 
 
