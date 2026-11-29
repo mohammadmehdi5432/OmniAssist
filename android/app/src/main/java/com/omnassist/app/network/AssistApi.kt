@@ -1,6 +1,7 @@
 package com.omnassist.app.network
 
 import com.omnassist.app.data.AssistSettings
+import com.omnassist.app.data.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -17,7 +18,7 @@ enum class AssistAction(val apiValue: String) {
 }
 
 sealed class AssistResult {
-    data class Ok(val text: String) : AssistResult()
+    data class Ok(val text: String, val keyIndex: Int) : AssistResult()
     data class Err(val message: String) : AssistResult()
 }
 
@@ -27,6 +28,7 @@ class AssistApi(
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .build(),
+    private val proxyUrl: String = SettingsStore.PROXY_URL,
 ) {
     suspend fun assist(
         settings: AssistSettings,
@@ -34,11 +36,9 @@ class AssistApi(
         text: String,
         question: String? = null,
     ): AssistResult = withContext(Dispatchers.IO) {
-        if (settings.apiKey.isBlank()) {
-            return@withContext AssistResult.Err("Set your Gemini API key in OmniAssist settings.")
-        }
-        if (settings.serverUrl.isBlank()) {
-            return@withContext AssistResult.Err("Set the proxy server URL in settings.")
+        val keys = settings.apiKeys
+        if (keys.isEmpty()) {
+            return@withContext AssistResult.Err("NO_KEYS")
         }
 
         val payload = JSONObject()
@@ -52,35 +52,53 @@ class AssistApi(
             payload.put("question", question)
         }
 
-        val url = settings.serverUrl.trimEnd('/') + "/v1/assist"
-        val request = Request.Builder()
-            .url(url)
-            .header("Content-Type", "application/json")
-            .header("X-Gemini-API-Key", settings.apiKey)
-            .post(payload.toString().toRequestBody(JSON))
-            .build()
+        val url = proxyUrl.trimEnd('/') + "/v1/assist"
+        val bodyBytes = payload.toString().toRequestBody(JSON)
+        val errors = mutableListOf<String>()
 
-        try {
-            client.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
+        keys.forEachIndexed { index, key ->
+            val request = Request.Builder()
+                .url(url)
+                .header("Content-Type", "application/json")
+                .header("X-Gemini-API-Key", key)
+                .post(bodyBytes)
+                .build()
+
+            try {
+                client.newCall(request).execute().use { response ->
+                    val body = response.body?.string().orEmpty()
+                    if (response.isSuccessful) {
+                        val result = JSONObject(body).optString("result").trim()
+                        return@withContext if (result.isEmpty()) {
+                            AssistResult.Err("EMPTY")
+                        } else {
+                            AssistResult.Ok(result, index)
+                        }
+                    }
+
                     val detail = runCatching {
                         JSONObject(body).optString("detail").ifBlank { body }
-                    }.getOrDefault(body)
-                    return@withContext AssistResult.Err(
-                        detail.ifBlank { "HTTP ${response.code}" },
-                    )
+                    }.getOrDefault(body).ifBlank { "HTTP ${response.code}" }
+
+                    val retryable = response.code == 429 || response.code == 502 ||
+                        response.code == 503 || detail.contains("quota", true) ||
+                        detail.contains("rate", true) || detail.contains("exhausted", true)
+
+                    errors += "key${index + 1}: $detail"
+                    if (!retryable && response.code != 401 && response.code != 403) {
+                        // Non-key failure (validation etc.) — stop
+                        if (response.code in 400..499 && response.code != 401 && response.code != 403 && response.code != 429) {
+                            return@withContext AssistResult.Err(detail)
+                        }
+                    }
+                    // 401/403/429/502 → try next key
                 }
-                val result = JSONObject(body).optString("result").trim()
-                if (result.isEmpty()) {
-                    AssistResult.Err("Empty response from server.")
-                } else {
-                    AssistResult.Ok(result)
-                }
+            } catch (e: Exception) {
+                errors += "key${index + 1}: ${e.message ?: "network"}"
             }
-        } catch (e: Exception) {
-            AssistResult.Err(e.message ?: "Network error")
         }
+
+        AssistResult.Err(errors.lastOrNull() ?: "FAILED")
     }
 
     companion object {

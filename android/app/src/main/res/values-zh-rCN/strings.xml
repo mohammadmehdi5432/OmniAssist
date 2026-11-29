@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OmniAssist</string>
+    <string name="process_text_label">OmniAssist</string>
+    <string name="tagline">在任意应用中选中文字 → 用 AI 翻译、润色或解释。</string>
+    <string name="section_keys">Gemini API 密钥</string>
+    <string name="keys_hint">每行一个密钥。某个密钥达到限额时，会自动切换到下一个。</string>
+    <string name="show">显示</string>
+    <string name="hide">隐藏</string>
+    <string name="section_ui_lang">应用语言</string>
+    <string name="section_source">源语言</string>
+    <string name="section_target">目标语言</string>
+    <string name="section_explain">解释 / 提问用此语言回复</string>
+    <string name="section_tone">语气</string>
+    <string name="save">保存</string>
+    <string name="saved">已保存</string>
+    <string name="how_title">使用方法</string>
+    <string name="how_1">打开 Telegram、微信、Tandem 或任意应用。</string>
+    <string name="how_2">选中文字（长按或双击）。</string>
+    <string name="how_3">在系统菜单中点 OmniAssist（若被隐藏请点 ⋯）。</string>
+    <string name="how_4">翻译、解释或提问 — 然后替换或复制。</string>
+    <string name="how_tip">如果没有弹出，请先打开一次 OmniAssist 再试。部分应用会把系统菜单放在 ⋯ 里。</string>
+    <string name="action_translate">翻译</string>
+    <string name="action_explain">解释</string>
+    <string name="action_ask">提问</string>
+    <string name="ask_hint">你的问题</string>
+    <string name="copy">复制</string>
+    <string name="replace">替换</string>
+    <string name="share">分享</string>
+    <string name="close">关闭</string>
+    <string name="copied">已复制</string>
+    <string name="pick_action">请选择上方操作。</string>
+    <string name="used_key">使用了密钥 #%1$d</string>
+    <string name="err_no_keys">请先在 OmniAssist 中添加至少一个 Gemini API 密钥。</string>
+    <string name="err_empty">服务器返回为空。</string>
+    <string name="err_failed">所有密钥均失败。请检查密钥或稍后再试。</string>
+    <string name="locale_en">English</string>
+    <string name="locale_fa">فارسی</string>
+    <string name="locale_zh_hans">简体中文</string>
+    <string name="locale_zh_hant">繁體中文</string>
+</resources>

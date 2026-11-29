@@ -3,51 +3,87 @@ package com.omnassist.app.data
 import android.content.Context
 import android.content.SharedPreferences
 
+enum class AppLocale(val tag: String) {
+    ENGLISH("en"),
+    PERSIAN("fa"),
+    ZH_HANS("zh-CN"),
+    ZH_HANT("zh-TW"),
+    ;
+
+    companion object {
+        fun fromTag(tag: String?): AppLocale =
+            entries.firstOrNull { it.tag.equals(tag, ignoreCase = true) } ?: ENGLISH
+    }
+}
+
 data class AssistSettings(
-    val serverUrl: String,
-    val apiKey: String,
+    val apiKeys: List<String>,
     val sourceLang: String,
     val targetLang: String,
     val explainLang: String,
     val tone: String,
-)
+    val uiLocale: AppLocale,
+) {
+    val apiKeysText: String
+        get() = apiKeys.joinToString("\n")
+}
 
 class SettingsStore(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun read(): AssistSettings = AssistSettings(
-        serverUrl = prefs.getString(KEY_SERVER, DEFAULT_SERVER)?.trim().orEmpty()
-            .ifBlank { DEFAULT_SERVER },
-        apiKey = prefs.getString(KEY_API, "")?.trim().orEmpty(),
-        sourceLang = prefs.getString(KEY_SOURCE, "auto") ?: "auto",
-        targetLang = prefs.getString(KEY_TARGET, "English") ?: "English",
-        explainLang = prefs.getString(KEY_EXPLAIN, "Persian") ?: "Persian",
-        tone = prefs.getString(KEY_TONE, "casual") ?: "casual",
-    )
+    fun read(): AssistSettings {
+        val migrated = prefs.getString(KEY_API_KEYS, null)
+        val legacy = prefs.getString(KEY_API_LEGACY, "")?.trim().orEmpty()
+        val keysRaw = when {
+            !migrated.isNullOrBlank() -> migrated
+            legacy.isNotBlank() -> legacy
+            else -> ""
+        }
+        return AssistSettings(
+            apiKeys = parseKeys(keysRaw),
+            sourceLang = prefs.getString(KEY_SOURCE, "auto") ?: "auto",
+            targetLang = prefs.getString(KEY_TARGET, "English") ?: "English",
+            explainLang = prefs.getString(KEY_EXPLAIN, "Persian") ?: "Persian",
+            tone = prefs.getString(KEY_TONE, "casual") ?: "casual",
+            uiLocale = AppLocale.fromTag(prefs.getString(KEY_UI_LOCALE, "en")),
+        )
+    }
 
     fun save(settings: AssistSettings) {
         prefs.edit()
-            .putString(KEY_SERVER, settings.serverUrl.trim().trimEnd('/'))
-            .putString(KEY_API, settings.apiKey.trim())
+            .putString(KEY_API_KEYS, settings.apiKeys.joinToString("\n"))
+            .remove(KEY_API_LEGACY)
+            .remove(KEY_SERVER)
             .putString(KEY_SOURCE, settings.sourceLang.trim())
             .putString(KEY_TARGET, settings.targetLang.trim())
             .putString(KEY_EXPLAIN, settings.explainLang.trim())
             .putString(KEY_TONE, settings.tone.trim())
+            .putString(KEY_UI_LOCALE, settings.uiLocale.tag)
             .apply()
     }
 
     companion object {
+        /** Hardcoded proxy — not shown in UI. */
+        const val PROXY_URL = "http://141.11.45.43:8787"
+
         private const val PREFS = "omnassist_settings"
         private const val KEY_SERVER = "server_url"
-        private const val KEY_API = "api_key"
+        private const val KEY_API_LEGACY = "api_key"
+        private const val KEY_API_KEYS = "api_keys"
         private const val KEY_SOURCE = "source_lang"
         private const val KEY_TARGET = "target_lang"
         private const val KEY_EXPLAIN = "explain_lang"
         private const val KEY_TONE = "tone"
+        private const val KEY_UI_LOCALE = "ui_locale"
 
-        // Deployed OmniAssist proxy on this VPS. Emulator → use http://10.0.2.2:8787
-        const val DEFAULT_SERVER = "http://141.11.45.43:8787"
+        fun parseKeys(raw: String): List<String> =
+            raw.lineSequence()
+                .flatMap { it.split(',', ';') }
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .toList()
     }
 }
 
@@ -55,6 +91,8 @@ val LANGUAGE_OPTIONS = listOf(
     "auto",
     "Persian",
     "English",
+    "Chinese (Simplified)",
+    "Chinese (Traditional)",
     "Arabic",
     "Russian",
     "Turkish",
@@ -64,7 +102,6 @@ val LANGUAGE_OPTIONS = listOf(
     "Italian",
     "Japanese",
     "Korean",
-    "Chinese",
 )
 
 val TONE_OPTIONS = listOf(

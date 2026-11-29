@@ -5,9 +5,10 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -24,21 +25,25 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.omnassist.app.data.AssistSettings
+import androidx.core.os.LocaleListCompat
+import com.omnassist.app.data.AppLocale
 import com.omnassist.app.data.LANGUAGE_OPTIONS
+import com.omnassist.app.data.SettingsStore
 import com.omnassist.app.data.TONE_OPTIONS
 import com.omnassist.app.ui.theme.OmniAssistTheme
 
@@ -52,146 +57,142 @@ class MainActivity : ComponentActivity() {
         setContent {
             OmniAssistTheme {
                 var settings by remember { mutableStateOf(store.read()) }
-                var showKey by remember { mutableStateOf(false) }
+                var keysText by remember { mutableStateOf(settings.apiKeysText) }
+                var showKeys by remember { mutableStateOf(false) }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0xFF0F3D3E),
-                                    Color(0xFF1A4F50),
-                                    Color(0xFFF7F3EC),
-                                ),
-                            ),
-                        ),
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .statusBarsPadding()
                             .verticalScroll(rememberScrollState())
-                            .padding(20.dp),
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
                     ) {
                         Text(
-                            text = "OmniAssist",
+                            text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
                         )
                         Text(
-                            text = "Select text in any app → OmniAssist. Your Gemini key stays on your phone; requests go through your proxy.",
+                            text = stringResource(R.string.tagline),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
                         )
 
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
+                        SettingsCard {
                             Text(
-                                text = "Connection",
+                                text = stringResource(R.string.section_ui_lang),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            LocaleRow(selected = settings.uiLocale) { locale ->
+                                settings = settings.copy(uiLocale = locale)
+                                store.save(settings.copy(apiKeys = SettingsStore.parseKeys(keysText)))
+                                AppCompatDelegate.setApplicationLocales(
+                                    LocaleListCompat.forLanguageTags(locale.tag),
+                                )
+                            }
+
+                            Spacer(Modifier.height(18.dp))
+                            Text(
+                                text = stringResource(R.string.section_keys),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = stringResource(R.string.keys_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                             )
                             OutlinedTextField(
-                                value = settings.serverUrl,
-                                onValueChange = { settings = settings.copy(serverUrl = it) },
-                                label = { Text("Proxy URL") },
-                                supportingText = {
-                                    Text("Phone: http://141.11.45.43:8787 · Emulator: http://10.0.2.2:8787")
-                                },
+                                value = keysText,
+                                onValueChange = { keysText = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                            )
-                            OutlinedTextField(
-                                value = settings.apiKey,
-                                onValueChange = { settings = settings.copy(apiKey = it) },
-                                label = { Text("Gemini API key") },
-                                visualTransformation = if (showKey) {
+                                minLines = 3,
+                                maxLines = 8,
+                                visualTransformation = if (showKeys) {
                                     VisualTransformation.None
                                 } else {
                                     PasswordVisualTransformation()
                                 },
-                                trailingIcon = {
-                                    FilterChip(
-                                        selected = showKey,
-                                        onClick = { showKey = !showKey },
-                                        label = { Text(if (showKey) "Hide" else "Show") },
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
+                                label = { Text("API keys") },
                             )
+                            TextButton(onClick = { showKeys = !showKeys }) {
+                                Text(
+                                    if (showKeys) stringResource(R.string.hide)
+                                    else stringResource(R.string.show),
+                                )
+                            }
 
-                            Spacer(Modifier.height(4.dp))
-                            Text("Source language", fontWeight = FontWeight.Medium)
-                            ChipRow(
+                            Spacer(Modifier.height(8.dp))
+                            LabeledChips(
+                                label = stringResource(R.string.section_source),
                                 options = LANGUAGE_OPTIONS,
                                 selected = settings.sourceLang,
                             ) { settings = settings.copy(sourceLang = it) }
 
-                            Text("Target language", fontWeight = FontWeight.Medium)
-                            ChipRow(
+                            LabeledChips(
+                                label = stringResource(R.string.section_target),
                                 options = LANGUAGE_OPTIONS.filter { it != "auto" },
                                 selected = settings.targetLang,
                             ) { settings = settings.copy(targetLang = it) }
 
-                            Text("Explain / Ask replies in", fontWeight = FontWeight.Medium)
-                            ChipRow(
+                            LabeledChips(
+                                label = stringResource(R.string.section_explain),
                                 options = LANGUAGE_OPTIONS.filter { it != "auto" },
                                 selected = settings.explainLang,
                             ) { settings = settings.copy(explainLang = it) }
 
-                            Text("Tone", fontWeight = FontWeight.Medium)
-                            ChipRow(
+                            LabeledChips(
+                                label = stringResource(R.string.section_tone),
                                 options = TONE_OPTIONS,
                                 selected = settings.tone,
                             ) { settings = settings.copy(tone = it) }
 
+                            Spacer(Modifier.height(8.dp))
                             Button(
                                 onClick = {
-                                    store.save(settings)
-                                    Toast.makeText(this@MainActivity, "Saved", Toast.LENGTH_SHORT).show()
+                                    val next = settings.copy(
+                                        apiKeys = SettingsStore.parseKeys(keysText),
+                                    )
+                                    store.save(next)
+                                    settings = next
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        getString(R.string.saved),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text("Save settings")
+                                Text(stringResource(R.string.save))
                             }
                         }
 
-                        Spacer(Modifier.height(16.dp))
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        Spacer(Modifier.height(14.dp))
+
+                        SettingsCard {
                             Text(
-                                text = "How to use",
+                                text = stringResource(R.string.how_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
                             )
-                            Text("1. Open Telegram / WeChat / Tandem.")
-                            Text("2. Long-press or double-tap to select text.")
-                            Text("3. Tap OmniAssist in the system text menu.")
-                            Text("4. Translate & Polish, Explain, or Ask AI.")
-                            Text("5. In editable fields, Replace writes the result back.")
+                            Spacer(Modifier.height(8.dp))
+                            HowLine("1", stringResource(R.string.how_1))
+                            HowLine("2", stringResource(R.string.how_2))
+                            HowLine("3", stringResource(R.string.how_3))
+                            HowLine("4", stringResource(R.string.how_4))
+                            Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "Tip: some apps hide the system menu on received messages — copy the text or select inside the input box.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = stringResource(R.string.how_tip),
                                 style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Spacer(Modifier.height(40.dp))
+                        Spacer(Modifier.height(32.dp))
                     }
                 }
             }
@@ -199,13 +200,62 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        content = { content() },
+    )
+}
+
+@Composable
+private fun HowLine(num: String, text: String) {
+    Text(
+        text = "$num. $text",
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(vertical = 2.dp),
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
-@androidx.compose.runtime.Composable
-private fun ChipRow(
+@Composable
+private fun LocaleRow(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
+    val items = listOf(
+        AppLocale.ENGLISH to stringResource(R.string.locale_en),
+        AppLocale.PERSIAN to stringResource(R.string.locale_fa),
+        AppLocale.ZH_HANS to stringResource(R.string.locale_zh_hans),
+        AppLocale.ZH_HANT to stringResource(R.string.locale_zh_hant),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { (locale, label) ->
+            FilterChip(
+                selected = selected == locale,
+                onClick = { onSelect(locale) },
+                label = { Text(label) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LabeledChips(
+    label: String,
     options: List<String>,
     selected: String,
     onSelect: (String) -> Unit,
 ) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
+    )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),

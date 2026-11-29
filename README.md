@@ -62,13 +62,14 @@ Optional env in `backend/.env`:
 
 ### Download APK (no Android Studio needed)
 
-Latest build: **[OmniAssist 0.1.0 APK](https://github.com/mohammadmehdi5432/OmniAssist/releases/tag/v0.1.0)**
+Latest: **[Releases](https://github.com/mohammadmehdi5432/OmniAssist/releases)** (`OmniAssist-*-debug.apk`)
 
-1. Download `OmniAssist-0.1.0-debug.apk` from [Releases](https://github.com/mohammadmehdi5432/OmniAssist/releases)
-2. Install on your phone (allow unknown sources)
-3. Open **OmniAssist** → paste your Gemini API key → Save  
-   (proxy defaults to `http://141.11.45.43:8787`)
-4. Select text in any app → **OmniAssist**
+1. Install the APK (allow unknown sources)
+2. Open **OmniAssist** → paste one or more Gemini API keys (one per line) → Save
+3. Select text in any app → **OmniAssist** (check ⋯ if the icon is hidden)
+4. UI languages: English / فارسی / 简体中文 / 繁體中文
+
+Proxy URL is built into the app (not shown in settings). Rate-limited keys failover to the next key automatically.
 
 ### Build from source
 
