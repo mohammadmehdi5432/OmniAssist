@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
                 var testText by remember { mutableStateOf("") }
 
                 var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(this@MainActivity)) }
-                var edgeRunning by remember { mutableStateOf(EdgeHandleService.isRunning()) }
+                var edgeRunning by remember { mutableStateOf(initial.edgeEnabled) }
                 var accessibilityEnabled by remember { mutableStateOf(isAccessibilityEnabled()) }
                 var processOk by remember { mutableStateOf(TextMenuStatus.isProcessTextRegistered(this@MainActivity)) }
 
@@ -115,14 +115,12 @@ class MainActivity : ComponentActivity() {
                             edgeRunning = EdgeHandleService.isRunning()
                             processOk = TextMenuStatus.isProcessTextRegistered(this@MainActivity)
 
-                            if (awaitingOverlayGrant && overlayGranted) {
+                            if ((awaitingOverlayGrant || store.read().edgeEnabled) && overlayGranted) {
                                 EdgeHandleService.start(this@MainActivity)
                                 edgeRunning = true
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    getString(R.string.edge_started),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+                            }
+                            if (!overlayGranted) {
+                                edgeRunning = false
                             }
                             awaitingOverlayGrant = false
                         }
@@ -180,6 +178,7 @@ class MainActivity : ComponentActivity() {
                                         checked = edgeRunning,
                                         onCheckedChange = { on ->
                                             if (on) {
+                                                store.setEdgeEnabled(true)
                                                 if (!Settings.canDrawOverlays(this@MainActivity)) {
                                                     awaitingOverlayGrant = true
                                                     startActivity(
@@ -193,6 +192,7 @@ class MainActivity : ComponentActivity() {
                                                     edgeRunning = true
                                                 }
                                             } else {
+                                                store.setEdgeEnabled(false)
                                                 EdgeHandleService.stop(this@MainActivity)
                                                 edgeRunning = false
                                             }

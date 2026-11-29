@@ -23,6 +23,7 @@ data class AssistSettings(
     val explainLang: String,
     val tone: String,
     val uiLocale: AppLocale,
+    val edgeEnabled: Boolean,
 ) {
     val apiKeysText: String
         get() = apiKeys.joinToString("\n")
@@ -47,6 +48,7 @@ class SettingsStore(context: Context) {
             explainLang = prefs.getString(KEY_EXPLAIN, "Persian") ?: "Persian",
             tone = prefs.getString(KEY_TONE, "casual") ?: "casual",
             uiLocale = AppLocale.fromTag(prefs.getString(KEY_UI_LOCALE, "en")),
+            edgeEnabled = prefs.getBoolean(KEY_EDGE_ENABLED, false),
         )
     }
 
@@ -60,7 +62,12 @@ class SettingsStore(context: Context) {
             .putString(KEY_EXPLAIN, settings.explainLang.trim())
             .putString(KEY_TONE, settings.tone.trim())
             .putString(KEY_UI_LOCALE, settings.uiLocale.tag)
+            .putBoolean(KEY_EDGE_ENABLED, settings.edgeEnabled)
             .apply()
+    }
+
+    fun setEdgeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_EDGE_ENABLED, enabled).apply()
     }
 
     companion object {
@@ -76,6 +83,7 @@ class SettingsStore(context: Context) {
         private const val KEY_EXPLAIN = "explain_lang"
         private const val KEY_TONE = "tone"
         private const val KEY_UI_LOCALE = "ui_locale"
+        private const val KEY_EDGE_ENABLED = "edge_enabled"
 
         fun parseKeys(raw: String): List<String> =
             raw.lineSequence()

@@ -1,8 +1,10 @@
 package com.omnassist.app.overlay
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -11,6 +13,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -27,9 +30,14 @@ class EdgeHandleService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        return START_STICKY
+    }
+
     override fun onCreate() {
         super.onCreate()
-        startAsForeground()
+        runCatching { startAsForeground() }
+            .onFailure { Log.e(TAG, "startForeground failed", it) }
 
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val view = View(this).apply {
@@ -81,9 +89,16 @@ class EdgeHandleService : Service() {
             }
         }
 
-        wm.addView(view, p)
-        handle = view
-        running = true
+        runCatching { wm.addView(view, p) }
+            .onSuccess {
+                handle = view
+                running = true
+            }
+            .onFailure {
+                Log.e(TAG, "addView failed", it)
+                running = false
+                stopSelf()
+            }
     }
 
     override fun onDestroy() {
@@ -94,9 +109,43 @@ class EdgeHandleService : Service() {
     }
 
     private fun launchAssistFromTrigger() {
-        // Never cancel launch if text is empty; activity will read clipboard after focus.
         val inputText = OmniAccessibilityService.captureEditableTextOrSelection()
-        EdgeAssistActivity.start(this, inputText)
+        val i = Intent(this, EdgeAssistActivity::class.java).apply {
+            putExtra(EdgeAssistActivity.EXTRA_TEXT, inputText)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+
+        // Never silently fail: first try normal start, then PendingIntent fallback.
+        val started = runCatching {
+            startActivity(i)
+            true
+        }.getOrElse {
+            Log.w(TAG, "startActivity failed, trying PendingIntent", it)
+            false
+        }
+
+        if (!started) {
+            runCatching {
+                val pi = PendingIntent.getActivity(
+                    this,
+                    303,
+                    i,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                if (Build.VERSION.SDK_INT >= 34) {
+                    val opts = ActivityOptions.makeBasic().apply {
+                        setPendingIntentBackgroundActivityStartMode(
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+                        )
+                    }
+                    pi.send(this, 0, null, null, null, null, opts.toBundle())
+                } else {
+                    pi.send()
+                }
+            }.onFailure {
+                Log.e(TAG, "PendingIntent launch failed", it)
+            }
+        }
     }
 
     private fun pulse(view: View) {
@@ -145,6 +194,7 @@ class EdgeHandleService : Service() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     companion object {
+        private const val TAG = "EdgeHandleService"
         private const val CHANNEL_ID = "omnassist_edge"
         private const val NOTIFICATION_ID = 7741
 
