@@ -121,3 +121,31 @@ val TONE_OPTIONS = listOf(
     "flirty",
     "neutral",
 )
+
+/** Stable API values → string resource for UI labels. */
+fun languageLabelRes(value: String): Int = when (value) {
+    "auto" -> com.omnassist.app.R.string.lang_auto
+    "Persian" -> com.omnassist.app.R.string.lang_persian
+    "English" -> com.omnassist.app.R.string.lang_english
+    "Chinese (Simplified)" -> com.omnassist.app.R.string.lang_zh_hans
+    "Chinese (Traditional)" -> com.omnassist.app.R.string.lang_zh_hant
+    "Arabic" -> com.omnassist.app.R.string.lang_arabic
+    "Russian" -> com.omnassist.app.R.string.lang_russian
+    "Turkish" -> com.omnassist.app.R.string.lang_turkish
+    "German" -> com.omnassist.app.R.string.lang_german
+    "French" -> com.omnassist.app.R.string.lang_french
+    "Spanish" -> com.omnassist.app.R.string.lang_spanish
+    "Italian" -> com.omnassist.app.R.string.lang_italian
+    "Japanese" -> com.omnassist.app.R.string.lang_japanese
+    "Korean" -> com.omnassist.app.R.string.lang_korean
+    else -> com.omnassist.app.R.string.lang_english
+}
+
+fun toneLabelRes(value: String): Int = when (value) {
+    "casual" -> com.omnassist.app.R.string.tone_casual
+    "friendly" -> com.omnassist.app.R.string.tone_friendly
+    "formal" -> com.omnassist.app.R.string.tone_formal
+    "flirty" -> com.omnassist.app.R.string.tone_flirty
+    "neutral" -> com.omnassist.app.R.string.tone_neutral
+    else -> com.omnassist.app.R.string.tone_casual
+}

@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,9 +22,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +58,7 @@ import com.omnassist.app.network.AssistAction
 import com.omnassist.app.network.AssistApi
 import com.omnassist.app.network.AssistResult
 import com.omnassist.app.util.MarkdownLite
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -120,6 +125,14 @@ private fun AssistPanelContent(
     var question by remember { mutableStateOf("") }
     var autoRan by remember { mutableStateOf(false) }
     var usedKey by remember { mutableStateOf<Int?>(null) }
+    var copiedFlash by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copiedFlash) {
+        if (copiedFlash) {
+            delay(1400)
+            copiedFlash = false
+        }
+    }
 
     fun mapError(code: String): String = when (code) {
         "NO_KEYS" -> context.getString(R.string.err_no_keys)
@@ -321,12 +334,21 @@ private fun AssistPanelContent(
                         raw
                     }
                     copyText(context, toCopy)
-                    Toast.makeText(context, context.getString(R.string.copied), Toast.LENGTH_SHORT).show()
+                    copiedFlash = true
                 },
-                enabled = result.isNotBlank() || selectedText.isNotBlank(),
+                enabled = !copiedFlash && (result.isNotBlank() || selectedText.isNotBlank()),
                 modifier = Modifier.weight(1f),
             ) {
-                Text(stringResource(R.string.copy))
+                Icon(
+                    if (copiedFlash) Icons.Default.Check else Icons.Default.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (copiedFlash) stringResource(R.string.copied)
+                    else stringResource(R.string.copy),
+                )
             }
 
             if (!readonly && result.isNotBlank()) {

@@ -217,11 +217,11 @@ class EdgeHandleService : Service() {
             runAssist(input.text.toString(), AssistAction.EXPLAIN, renderMarkdown = true)
         }
         btnReply.setOnClickListener {
-            // User writes their own reply; we only translate it to English.
+            // User writes their own reply; detect source, translate to English only.
             runAssist(
                 input.text.toString(),
                 AssistAction.TRANSLATE,
-                settingsOverride = { it.copy(targetLang = "English") },
+                settingsOverride = { it.copy(sourceLang = "auto", targetLang = "English") },
                 renderMarkdown = false,
             )
         }
@@ -229,7 +229,7 @@ class EdgeHandleService : Service() {
             val out = result.text?.toString().orEmpty()
             if (out.isBlank()) return@setOnClickListener
             copyText(out)
-            Toast.makeText(this, getString(R.string.copied), Toast.LENGTH_SHORT).show()
+            flashCopied(btnCopy)
         }
         btnReplace.setOnClickListener {
             val out = result.text?.toString().orEmpty()
@@ -369,6 +369,18 @@ class EdgeHandleService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, n)
         }
+    }
+
+    private fun flashCopied(btn: Button) {
+        btn.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_check, 0, 0, 0)
+        btn.text = getString(R.string.copied)
+        btn.isEnabled = false
+        btn.postDelayed({
+            if (panelRoot == null) return@postDelayed
+            btn.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_copy, 0, 0, 0)
+            btn.text = getString(R.string.copy)
+            btn.isEnabled = true
+        }, 1400)
     }
 
     private fun copyText(text: String) {

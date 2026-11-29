@@ -6,13 +6,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
-import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,11 +34,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -49,8 +54,10 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,12 +79,16 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.omnassist.app.data.AppLocale
+import com.omnassist.app.data.AssistSettings
 import com.omnassist.app.data.LANGUAGE_OPTIONS
 import com.omnassist.app.data.TONE_OPTIONS
+import com.omnassist.app.data.languageLabelRes
+import com.omnassist.app.data.toneLabelRes
 import com.omnassist.app.overlay.EdgeHandleService
 import com.omnassist.app.ui.theme.OmniAssistTheme
+import kotlinx.coroutines.delay
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private var awaitingOverlayGrant: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,17 +105,43 @@ class MainActivity : ComponentActivity() {
                 var tone by remember { mutableStateOf(initial.tone) }
                 var uiLocale by remember { mutableStateOf(initial.uiLocale) }
                 var showKeys by remember { mutableStateOf(false) }
+                var setupOpen by remember { mutableStateOf(false) }
                 val keys = remember {
                     mutableStateListOf<String>().also { list ->
                         if (initial.apiKeys.isEmpty()) list.add("") else list.addAll(initial.apiKeys)
                     }
                 }
-                var testText by remember { mutableStateOf("") }
 
                 var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(this@MainActivity)) }
                 var edgeRunning by remember { mutableStateOf(initial.edgeEnabled) }
                 var accessibilityEnabled by remember { mutableStateOf(isAccessibilityEnabled()) }
-                var processOk by remember { mutableStateOf(TextMenuStatus.isProcessTextRegistered(this@MainActivity)) }
+
+                fun persist(
+                    nextSource: String = sourceLang,
+                    nextTarget: String = targetLang,
+                    nextExplain: String = explainLang,
+                    nextTone: String = tone,
+                    nextLocale: AppLocale = uiLocale,
+                    nextKeys: List<String> = keys.toList(),
+                ) {
+                    store.save(
+                        AssistSettings(
+                            apiKeys = nextKeys.map { it.trim() }.filter { it.isNotEmpty() },
+                            sourceLang = nextSource,
+                            targetLang = nextTarget,
+                            explainLang = nextExplain,
+                            tone = nextTone,
+                            uiLocale = nextLocale,
+                            edgeEnabled = store.read().edgeEnabled,
+                        ),
+                    )
+                }
+
+                // Debounced auto-save when API keys change.
+                LaunchedEffect(keys.toList()) {
+                    delay(450)
+                    persist(nextKeys = keys.toList())
+                }
 
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner) {
@@ -113,7 +150,6 @@ class MainActivity : ComponentActivity() {
                             overlayGranted = Settings.canDrawOverlays(this@MainActivity)
                             accessibilityEnabled = isAccessibilityEnabled()
                             edgeRunning = EdgeHandleService.isRunning()
-                            processOk = TextMenuStatus.isProcessTextRegistered(this@MainActivity)
 
                             if ((awaitingOverlayGrant || store.read().edgeEnabled) && overlayGranted) {
                                 EdgeHandleService.start(this@MainActivity)
@@ -143,100 +179,12 @@ class MainActivity : ComponentActivity() {
 
                         Column(
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            SectionCard(
-                                title = stringResource(R.string.access_title),
-                                subtitle = stringResource(R.string.access_body),
-                            ) {
-                                StatusLine(
-                                    label = stringResource(R.string.status_overlay),
-                                    ok = overlayGranted,
-                                )
-                                StatusLine(
-                                    label = stringResource(R.string.status_edge_running),
-                                    ok = edgeRunning,
-                                )
-                                StatusLine(
-                                    label = stringResource(R.string.status_accessibility),
-                                    ok = accessibilityEnabled,
-                                )
-                                StatusLine(
-                                    label = if (processOk) stringResource(R.string.access_status_ok)
-                                    else stringResource(R.string.access_status_bad),
-                                    ok = processOk,
-                                )
-
-                                Spacer(Modifier.height(10.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(stringResource(R.string.edge_toggle))
-                                    Switch(
-                                        checked = edgeRunning,
-                                        onCheckedChange = { on ->
-                                            if (on) {
-                                                store.setEdgeEnabled(true)
-                                                if (!Settings.canDrawOverlays(this@MainActivity)) {
-                                                    awaitingOverlayGrant = true
-                                                    startActivity(
-                                                        Intent(
-                                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                            Uri.parse("package:$packageName"),
-                                                        ),
-                                                    )
-                                                } else {
-                                                    EdgeHandleService.start(this@MainActivity)
-                                                    edgeRunning = true
-                                                }
-                                            } else {
-                                                store.setEdgeEnabled(false)
-                                                EdgeHandleService.stop(this@MainActivity)
-                                                edgeRunning = false
-                                            }
-                                        },
-                                    )
-                                }
-
-                                Spacer(Modifier.height(8.dp))
-                                Button(
-                                    onClick = {
-                                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                ) {
-                                    Text(stringResource(R.string.access_enable))
-                                }
-
-                                Spacer(Modifier.height(8.dp))
-                                OutlinedButton(
-                                    onClick = {
-                                        val uri = Uri.fromParts("package", packageName, null)
-                                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                ) {
-                                    Text(stringResource(R.string.access_xiaomi))
-                                }
-                            }
-
                             SectionCard(title = stringResource(R.string.section_ui_lang)) {
                                 LocalePicker(selected = uiLocale) { locale ->
                                     uiLocale = locale
-                                    store.save(
-                                        store.read().copy(
-                                            apiKeys = keys.map { it.trim() }.filter { it.isNotEmpty() },
-                                            sourceLang = sourceLang,
-                                            targetLang = targetLang,
-                                            explainLang = explainLang,
-                                            tone = tone,
-                                            uiLocale = locale,
-                                        ),
-                                    )
+                                    persist(nextLocale = locale)
                                     AppCompatDelegate.setApplicationLocales(
                                         LocaleListCompat.forLanguageTags(locale.tag),
                                     )
@@ -270,7 +218,11 @@ class MainActivity : ComponentActivity() {
                                         singleLine = true,
                                         label = { Text(stringResource(R.string.key_label, index + 1)) },
                                         placeholder = { Text(stringResource(R.string.key_placeholder)) },
-                                        visualTransformation = if (showKeys) VisualTransformation.None else PasswordVisualTransformation(),
+                                        visualTransformation = if (showKeys) {
+                                            VisualTransformation.None
+                                        } else {
+                                            PasswordVisualTransformation()
+                                        },
                                         trailingIcon = {
                                             if (keys.size > 1) {
                                                 IconButton(onClick = { keys.removeAt(index) }) {
@@ -297,62 +249,79 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            SectionCard(title = stringResource(R.string.section_source)) {
-                                ChipGrid(LANGUAGE_OPTIONS, sourceLang) { sourceLang = it }
+                            SectionCard(title = stringResource(R.string.section_languages)) {
+                                LanguageDropdown(
+                                    label = stringResource(R.string.section_source),
+                                    options = LANGUAGE_OPTIONS,
+                                    selected = sourceLang,
+                                ) {
+                                    sourceLang = it
+                                    persist(nextSource = it)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                LanguageDropdown(
+                                    label = stringResource(R.string.section_target),
+                                    options = LANGUAGE_OPTIONS.filter { it != "auto" },
+                                    selected = targetLang,
+                                ) {
+                                    targetLang = it
+                                    persist(nextTarget = it)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                LanguageDropdown(
+                                    label = stringResource(R.string.section_explain),
+                                    options = LANGUAGE_OPTIONS.filter { it != "auto" },
+                                    selected = explainLang,
+                                ) {
+                                    explainLang = it
+                                    persist(nextExplain = it)
+                                }
                             }
-                            SectionCard(title = stringResource(R.string.section_target)) {
-                                ChipGrid(LANGUAGE_OPTIONS.filter { it != "auto" }, targetLang) { targetLang = it }
-                            }
-                            SectionCard(title = stringResource(R.string.section_explain)) {
-                                ChipGrid(LANGUAGE_OPTIONS.filter { it != "auto" }, explainLang) { explainLang = it }
-                            }
+
                             SectionCard(title = stringResource(R.string.section_tone)) {
-                                ChipGrid(TONE_OPTIONS, tone) { tone = it }
+                                ToneChips(selected = tone) {
+                                    tone = it
+                                    persist(nextTone = it)
+                                }
                             }
 
-                            SectionCard(
-                                title = stringResource(R.string.test_box_title),
-                                subtitle = stringResource(R.string.test_box_hint),
-                            ) {
-                                OutlinedTextField(
-                                    value = testText,
-                                    onValueChange = { testText = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    minLines = 3,
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = fieldColors(),
-                                )
-                            }
-
-                            Button(
-                                onClick = {
-                                    val cleaned = keys.map { it.trim() }.filter { it.isNotEmpty() }
-                                    if (cleaned.isEmpty()) {
-                                        Toast.makeText(this@MainActivity, getString(R.string.err_no_keys), Toast.LENGTH_SHORT).show()
-                                        return@Button
+                            SetupCard(
+                                open = setupOpen,
+                                onToggle = { setupOpen = !setupOpen },
+                                overlayGranted = overlayGranted,
+                                edgeRunning = edgeRunning,
+                                accessibilityEnabled = accessibilityEnabled,
+                                onEdgeChange = { on ->
+                                    if (on) {
+                                        store.setEdgeEnabled(true)
+                                        if (!Settings.canDrawOverlays(this@MainActivity)) {
+                                            awaitingOverlayGrant = true
+                                            startActivity(
+                                                Intent(
+                                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                    Uri.parse("package:$packageName"),
+                                                ),
+                                            )
+                                        } else {
+                                            EdgeHandleService.start(this@MainActivity)
+                                            edgeRunning = true
+                                        }
+                                    } else {
+                                        store.setEdgeEnabled(false)
+                                        EdgeHandleService.stop(this@MainActivity)
+                                        edgeRunning = false
                                     }
-                                    store.save(
-                                        store.read().copy(
-                                            apiKeys = cleaned,
-                                            sourceLang = sourceLang,
-                                            targetLang = targetLang,
-                                            explainLang = explainLang,
-                                            tone = tone,
-                                            uiLocale = uiLocale,
-                                        ),
-                                    )
-                                    keys.clear(); keys.addAll(cleaned)
-                                    Toast.makeText(this@MainActivity, getString(R.string.saved), Toast.LENGTH_SHORT).show()
                                 },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            ) {
-                                Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge)
-                            }
-                            Spacer(Modifier.height(24.dp))
+                                onOpenAccessibility = {
+                                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                },
+                                onOpenAppSettings = {
+                                    val uri = Uri.fromParts("package", packageName, null)
+                                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
+                                },
+                            )
+
+                            Spacer(Modifier.height(20.dp))
                         }
                     }
                 }
@@ -375,15 +344,6 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun StatusLine(label: String, ok: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (ok) "✅" else "❌")
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
 private fun HeaderBand() {
     Box(
         modifier = Modifier
@@ -392,31 +352,20 @@ private fun HeaderBand() {
                 Brush.linearGradient(listOf(Color(0xFF0B1F33), Color(0xFF163A66), Color(0xFF2F6FED))),
             )
             .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 22.dp),
+            .padding(horizontal = 20.dp, vertical = 20.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("OA", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(
-                    text = stringResource(R.string.header_subtitle),
-                    color = Color.White.copy(alpha = 0.82f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+        Column {
+            Text(
+                text = stringResource(R.string.app_name),
+                color = Color.White,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(R.string.header_subtitle),
+                color = Color.White.copy(alpha = 0.82f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
@@ -430,9 +379,9 @@ private fun SectionCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), RoundedCornerShape(18.dp))
             .padding(16.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
@@ -445,6 +394,107 @@ private fun SectionCard(
     }
 }
 
+@Composable
+private fun SetupCard(
+    open: Boolean,
+    onToggle: () -> Unit,
+    overlayGranted: Boolean,
+    edgeRunning: Boolean,
+    accessibilityEnabled: Boolean,
+    onEdgeChange: (Boolean) -> Unit,
+    onOpenAccessibility: () -> Unit,
+    onOpenAppSettings: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), RoundedCornerShape(18.dp))
+            .padding(16.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.setup_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    stringResource(R.string.setup_collapsed_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+            )
+        }
+
+        AnimatedVisibility(visible = open) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.access_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                StatusLine(stringResource(R.string.status_overlay), overlayGranted)
+                StatusLine(stringResource(R.string.status_edge_running), edgeRunning)
+                StatusLine(stringResource(R.string.status_accessibility), accessibilityEnabled)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(R.string.edge_toggle))
+                    Switch(checked = edgeRunning, onCheckedChange = onEdgeChange)
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = onOpenAccessibility,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(stringResource(R.string.access_enable))
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onOpenAppSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(stringResource(R.string.access_xiaomi))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusLine(label: String, ok: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(vertical = 2.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(RoundedCornerShape(99.dp))
+                .background(if (ok) Color(0xFF16A34A) else Color(0xFFDC2626)),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LocalePicker(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
@@ -454,14 +504,19 @@ private fun LocalePicker(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
         Triple(AppLocale.ZH_HANS, "🇨🇳", stringResource(R.string.locale_zh_hans)),
         Triple(AppLocale.ZH_HANT, "🇹🇼", stringResource(R.string.locale_zh_hant)),
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         items.forEach { (locale, flag, label) ->
             FilterChip(
                 selected = selected == locale,
                 onClick = { onSelect(locale) },
                 label = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(flag, fontSize = 16.sp); Spacer(Modifier.width(6.dp)); Text(label)
+                        Text(flag, fontSize = 16.sp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(label)
                     }
                 },
                 shape = RoundedCornerShape(22.dp),
@@ -474,15 +529,55 @@ private fun LocalePicker(selected: AppLocale, onSelect: (AppLocale) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguageDropdown(
+    label: String,
+    options: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = stringResource(languageLabelRes(selected))
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = selectedLabel,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .menuAnchor()
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = fieldColors(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(languageLabelRes(option))) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChipGrid(options: List<String>, selected: String, onSelect: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { option ->
+private fun ToneChips(selected: String, onSelect: (String) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TONE_OPTIONS.forEach { option ->
             FilterChip(
                 selected = option.equals(selected, ignoreCase = true),
                 onClick = { onSelect(option) },
-                label = { Text(option) },
+                label = { Text(stringResource(toneLabelRes(option))) },
                 shape = RoundedCornerShape(22.dp),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
