@@ -35,29 +35,82 @@ def _lang(name: str) -> str:
     return LANG_SPECS.get(key, key or "auto-detect")
 
 
-def _gender_line(gender: str | None) -> str | None:
+def _is_chinese_target(target_lang: str) -> bool:
+    return "chinese" in (target_lang or "").lower() or "中文" in (target_lang or "")
+
+
+def _is_persian_target(target_lang: str) -> bool:
+    t = (target_lang or "").lower()
+    return "persian" in t or "farsi" in t or "فارسی" in (target_lang or "")
+
+
+def _is_arabic_target(target_lang: str) -> bool:
+    return "arabic" in (target_lang or "").lower() or "العرب" in (target_lang or "")
+
+
+def _script_guard(target_lang: str) -> str:
+    """Tell the model which scripts are forbidden for this target."""
+    if _is_persian_target(target_lang):
+        return (
+            "Script lock: Perso-Arabic فارسی only. "
+            "Forbidden in the output: Chinese characters, Latin English sentences, Cyrillic."
+        )
+    if _is_chinese_target(target_lang):
+        return (
+            "Script lock: Chinese characters only for the message body. "
+            "Forbidden: Persian/Arabic script paragraphs, full English sentences (loan words/names OK)."
+        )
+    if (target_lang or "").lower().startswith("english") or target_lang == "English":
+        return (
+            "Script lock: English (Latin) only. "
+            "Forbidden: Chinese characters, Persian/Arabic script (except rare names)."
+        )
+    if _is_arabic_target(target_lang):
+        return (
+            "Script lock: Arabic script only. "
+            "Forbidden: Chinese characters, Persian-specific phrasing unless identical, English sentences."
+        )
+    return (
+        f"Script lock: write only in {_lang(target_lang)}. "
+        "Do not mix in a different language's script or sentences."
+    )
+
+
+def _gender_line(gender: str | None, target_lang: str) -> str | None:
     g = (gender or "").strip().lower()
-    if g in {"masculine", "male", "m"}:
-        return (
-            "HARD GENDER RULE — the human referent is MASCULINE (he/him).\n"
-            "- Chinese: use 他 / 他们 (never 她).\n"
-            "- Arabic: masculine pronouns/verb/adjective agreement (هو، ذهب، …).\n"
-            "- Persian: treat the person as male (پسر / آقا / مرد where natural); "
-            "do not use دختر، خانم، زنانه forms for this person.\n"
-            "- English and other languages: keep he/him/his consistently.\n"
-            "- Never switch this person to feminine."
+    if g not in {"masculine", "male", "m", "feminine", "female", "f"}:
+        return None
+
+    feminine = g in {"feminine", "female", "f"}
+    label = "FEMININE (she/her)" if feminine else "MASCULINE (he/him)"
+    lines = [f"HARD GENDER RULE — the human referent is {label}."]
+
+    if _is_chinese_target(target_lang):
+        lines.append(
+            "- Use 她 / 她们." if feminine else "- Use 他 / 他们."
         )
-    if g in {"feminine", "female", "f"}:
-        return (
-            "HARD GENDER RULE — the human referent is FEMININE (she/her).\n"
-            "- Chinese: use 她 / 她们 (never 他 for this person).\n"
-            "- Arabic: feminine pronouns/verb/adjective agreement (هي، ذهبت، …).\n"
-            "- Persian: treat the person as female (دختر / خانم / زن where natural); "
-            "do not use پسر، آقا، مردانه forms for this person.\n"
-            "- English and other languages: keep she/her/hers consistently.\n"
-            "- Never switch this person to masculine."
+        lines.append("- Never swap 他/她 for this person.")
+    elif _is_arabic_target(target_lang):
+        lines.append(
+            "- Use feminine pronouns/verb/adjective agreement (هي، ذهبت، …)."
+            if feminine
+            else "- Use masculine pronouns/verb/adjective agreement (هو، ذهب، …)."
         )
-    return None
+    elif _is_persian_target(target_lang):
+        lines.append(
+            "- Treat as female (دختر / خانم where natural); avoid پسر / آقا for this person."
+            if feminine
+            else "- Treat as male (پسر / آقا where natural); avoid دختر / خانم for this person."
+        )
+    else:
+        lines.append(
+            "- Keep she/her/hers consistently."
+            if feminine
+            else "- Keep he/him/his consistently."
+        )
+
+    lines.append("- Do not change the output language because of gender.")
+    return "\n".join(lines)
 
 
 def build_translate_prompt(
@@ -71,38 +124,41 @@ def build_translate_prompt(
 ) -> tuple[str, str]:
     src = _lang(source_lang)
     tgt = _lang(target_lang)
-    gender_rule = _gender_line(gender)
-    gender_system = f"\n- {gender_rule.splitlines()[0]}" if gender_rule else ""
-    system = f"""You are a chat translator for messaging apps (Telegram, WeChat, Tandem, WhatsApp).
+    guard = _script_guard(target_lang)
+    gender_rule = _gender_line(gender, target_lang)
 
-Rules:
-- Output ONLY the translated message. No quotes, no labels, no explanations.
-- HARD RULE: Every word of the output MUST be in this language: {tgt}
-- If target differs from source, you MUST change the language. Never return the input unchanged in the source language.
-- If the target is Persian, write فارسی with Persian letters. Never answer in English unless the target is English.
-- If the source is Chinese (any variety) and the target is Persian, translate Chinese → Persian directly.
-- If source is auto-detect, detect the input language, then translate into the target.
-- Keep meaning, emoji, and @mentions. Preserve line breaks when useful.
-- Prefer natural spoken chat, not textbook translation.
-- Tone: {_tone_line(tone)}.
-- Never refuse ordinary friendly chat. Never add moral lectures.{gender_system}
+    system = f"""You are a precise chat translator for messaging apps.
+
+Mission: translate ONE user message into exactly one target language. Nothing else.
+
+Non-negotiable:
+1) Output ONLY the translation — no quotes, labels, notes, or bilingual dumps.
+2) EVERY word must be in: {tgt}
+3) {guard}
+4) Never copy the source language into the answer when target differs.
+5) Never switch into Chinese / Persian / English / Arabic unless that language IS the target.
+6) Context (if any) is background meaning only — never translate it, never match its language.
+7) Keep emoji and @mentions. Prefer natural chat. Tone: {_tone_line(tone)}.
+8) Never refuse ordinary friendly chat.
 """
+
     user_parts = [
-        f"Source: {src}",
-        f"TARGET OUTPUT LANGUAGE (mandatory): {tgt}",
+        f"Source language hint: {src}",
+        f"TARGET LANGUAGE (mandatory, exclusive): {tgt}",
+        guard,
         f"Tone: {tone}",
-        "Reminder: final answer language = TARGET only. Do not polish into the source language.",
     ]
     if gender_rule:
         user_parts.append(gender_rule)
     if context and context.strip():
         user_parts.append(
-            "Previous message the user was replying to "
-            "(context only — translate the NEW message below, matching tone/topic):\n"
+            "CONTEXT (do not translate; do not imitate its language; use only for topic/tone):\n"
             + context.strip()
         )
-    user_parts.append(f"Translate into TARGET:\n{text}")
-    return system, "\n\n".join(user_parts)
+    user_parts.append(
+        f"Translate this message into {tgt} only:\n{text}"
+    )
+    return system.strip(), "\n\n".join(user_parts)
 
 
 def build_explain_prompt(
@@ -122,6 +178,7 @@ Rules:
   **Tone:** one short line
   **Tip:** optional one slang/usage tip (omit if nothing useful)
 - Light markdown only (**bold**, *italic*). No HTML.
+- Do not mix other languages into the explanation body.
 """
     lang_note = f" (likely {source_lang})" if source_lang else ""
     user = f"Explain briefly this chat message{lang_note}:\n\n{text}"
@@ -143,6 +200,7 @@ Rules:
 - Stay focused on the selected text and the user's question.
 - If they ask for a rewrite, give the ready-to-send text first, then a brief note.
 - Keep answers concise for mobile.
+- Do not dump extra languages unless asked.
 """
     parts = [f"Selected text:\n{text}", f"Question:\n{question}"]
     if target_lang:

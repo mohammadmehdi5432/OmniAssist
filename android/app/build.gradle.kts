@@ -12,8 +12,8 @@ android {
         applicationId = "com.omnassist.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.5.6"
+        versionCode = 23
+        versionName = "0.5.7"
         resourceConfigurations += listOf("en", "fa", "zh-rCN", "zh-rTW")
     }
 

@@ -166,7 +166,7 @@ class AssistApi(
                 )
                 .put(
                     "generationConfig",
-                    JSONObject().put("temperature", 0.2),
+                    JSONObject().put("temperature", 0.1),
                 )
 
             val request = Request.Builder()

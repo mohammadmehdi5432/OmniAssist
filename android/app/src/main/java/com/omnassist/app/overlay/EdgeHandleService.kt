@@ -70,6 +70,7 @@ class EdgeHandleService : Service() {
     private var panelProgress: ProgressBar? = null
     private var btnExpand: ImageButton? = null
     private var btnReply: Button? = null
+    private var btnReplyLang: ImageButton? = null
     private var genderRow: View? = null
     private var btnGenderM: Button? = null
     private var btnGenderF: Button? = null
@@ -190,6 +191,7 @@ class EdgeHandleService : Service() {
         val btnTranslate = root.findViewById<Button>(R.id.btn_translate)
         val btnExplain = root.findViewById<Button>(R.id.btn_explain)
         val btnReply = root.findViewById<Button>(R.id.btn_reply)
+        val btnReplyLang = root.findViewById<ImageButton>(R.id.btn_reply_lang)
         val btnCopy = root.findViewById<Button>(R.id.btn_copy)
         val btnReplace = root.findViewById<Button>(R.id.btn_replace)
         val btnClose = root.findViewById<ImageButton>(R.id.btn_close)
@@ -280,6 +282,7 @@ class EdgeHandleService : Service() {
         panelProgress = progress
         btnExpand = expandBtn
         this.btnReply = btnReply
+        this.btnReplyLang = btnReplyLang
         genderRow = genderRowView
         btnGenderM = genderM
         btnGenderF = genderF
@@ -315,17 +318,14 @@ class EdgeHandleService : Service() {
                 afterOk = { setPanelExpanded(true) },
             )
         }
-        btnReply.setOnClickListener { v ->
-            // Tap opens language picker, then translates draft → chosen language.
+        btnReply.setOnClickListener {
+            // Main button stays a one-tap translate to the saved reply language.
+            runReplyTranslate(input.text.toString(), store.read().replyTargetLang)
+        }
+        btnReplyLang.setOnClickListener { v ->
+            // Tiny caret only: change default reply language (then translate once).
             showReplyLangMenu(v) { lang ->
-                runAssist(
-                    input.text.toString(),
-                    AssistAction.TRANSLATE,
-                    settingsOverride = { it.copy(sourceLang = "auto", targetLang = lang) },
-                    renderMarkdown = false,
-                    useContext = true,
-                    rememberAsIncoming = false,
-                )
+                runReplyTranslate(input.text.toString(), lang)
             }
         }
         btnCopy.setOnClickListener {
@@ -353,6 +353,18 @@ class EdgeHandleService : Service() {
     private fun refreshReplyButtonLabel() {
         val lang = store.read().replyTargetLang
         btnReply?.text = getString(R.string.reply_to, shortLangLabel(lang))
+    }
+
+    private fun runReplyTranslate(text: String, lang: String) {
+        panelOutgoingMode = true
+        runAssist(
+            text,
+            AssistAction.TRANSLATE,
+            settingsOverride = { it.copy(sourceLang = "auto", targetLang = lang) },
+            renderMarkdown = false,
+            useContext = true,
+            rememberAsIncoming = false,
+        )
     }
 
     private fun refreshGenderButtons() {
@@ -497,10 +509,11 @@ class EdgeHandleService : Service() {
         val settings = settingsOverride?.invoke(base) ?: base
         val contextText = if (useContext && base.lastContextOriginal.isNotBlank()) {
             buildString {
-                append(base.lastContextOriginal)
+                append("Incoming message:\n")
+                append(base.lastContextOriginal.trim())
                 if (base.lastContextTranslation.isNotBlank()) {
-                    append("\n→ ")
-                    append(base.lastContextTranslation)
+                    append("\nMeaning (already translated, not an output example):\n")
+                    append(base.lastContextTranslation.trim())
                 }
             }
         } else {
@@ -592,6 +605,7 @@ class EdgeHandleService : Service() {
         panelProgress = null
         btnExpand = null
         btnReply = null
+        btnReplyLang = null
         genderRow = null
         btnGenderM = null
         btnGenderF = null
