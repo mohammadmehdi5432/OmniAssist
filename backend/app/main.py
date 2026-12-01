@@ -38,6 +38,7 @@ class AssistRequest(BaseModel):
     tone: str = Field(default="casual", max_length=32)
     question: str | None = Field(default=None, max_length=2000)
     context: str | None = Field(default=None, max_length=4000)
+    gender: str | None = Field(default=None, max_length=16)
     model: str | None = Field(default=None, max_length=128)
 
 
@@ -77,6 +78,7 @@ async def assist(
             target_lang=body.target_lang,
             tone=body.tone,
             context=body.context,
+            gender=body.gender,
         )
     elif body.action == "explain":
         system, user = build_explain_prompt(
@@ -86,7 +88,7 @@ async def assist(
         )
     else:
         if not (body.question and body.question.strip()):
-            raise HTTPException(status_code=422, detail="question is required for ask")
+            raise HTTPException(status_code=422, detail="ERR_QUESTION_REQUIRED")
         system, user = build_ask_prompt(
             text=body.text,
             question=body.question.strip(),
@@ -102,6 +104,22 @@ async def assist(
             model=body.model,
         )
     except GeminiError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        raise HTTPException(status_code=exc.status_code, detail=_friendly_detail(exc)) from exc
 
     return AssistResponse(action=body.action, result=result)
+
+
+def _friendly_detail(exc: GeminiError) -> str:
+    """Stable error codes for clients — never dump raw provider HTML/JSON."""
+    msg = str(exc).lower()
+    if exc.status_code == 401 or "api key" in msg or "permission" in msg or "invalid" in msg:
+        return "ERR_INVALID_KEY"
+    if exc.status_code == 429 or "quota" in msg or "rate" in msg or "exhausted" in msg:
+        return "ERR_QUOTA"
+    if "timeout" in msg or "timed out" in msg:
+        return "ERR_TIMEOUT"
+    if "blocked" in msg or "safety" in msg:
+        return "ERR_BLOCKED"
+    if exc.status_code >= 500:
+        return "ERR_SERVER"
+    return "ERR_PROVIDER"

@@ -8,7 +8,6 @@ TONE_HINTS = {
     "neutral": "clear and neutral, neither stiff nor slangy",
 }
 
-# Explicit specs reduce Gemini defaulting CJK → English.
 LANG_SPECS: dict[str, str] = {
     "auto": "auto-detect the input language",
     "Persian": "Persian (Farsi / فارسی) written in Perso-Arabic script. NOT English. NOT Latin transliteration.",
@@ -36,6 +35,21 @@ def _lang(name: str) -> str:
     return LANG_SPECS.get(key, key or "auto-detect")
 
 
+def _gender_line(gender: str | None) -> str | None:
+    g = (gender or "").strip().lower()
+    if g in {"masculine", "male", "m"}:
+        return (
+            "Gender for pronouns/verbs in the TARGET language: masculine "
+            "(he → او/مردانه in Persian/Arabic)."
+        )
+    if g in {"feminine", "female", "f"}:
+        return (
+            "Gender for pronouns/verbs in the TARGET language: feminine "
+            "(she → او/زنانه in Persian/Arabic)."
+        )
+    return None
+
+
 def build_translate_prompt(
     *,
     text: str,
@@ -43,6 +57,7 @@ def build_translate_prompt(
     target_lang: str,
     tone: str,
     context: str | None = None,
+    gender: str | None = None,
 ) -> tuple[str, str]:
     src = _lang(source_lang)
     tgt = _lang(target_lang)
@@ -51,23 +66,30 @@ def build_translate_prompt(
 Rules:
 - Output ONLY the translated message. No quotes, no labels, no explanations.
 - HARD RULE: Every word of the output MUST be in this language: {tgt}
+- If target differs from source, you MUST change the language. Never return the input unchanged in the source language.
 - If the target is Persian, write فارسی with Persian letters. Never answer in English unless the target is English.
-- If the source is Chinese (any variety) and the target is Persian, translate Chinese → Persian directly. Do not go through English as the final output.
+- If the source is Chinese (any variety) and the target is Persian, translate Chinese → Persian directly.
 - If source is auto-detect, detect the input language, then translate into the target.
 - Keep meaning, emoji, and @mentions. Preserve line breaks when useful.
 - Prefer natural spoken chat, not textbook translation.
 - Tone: {_tone_line(tone)}.
-- If source and target are the same language, polish grammar in that same language.
 - Never refuse ordinary friendly chat. Never add moral lectures.
 """
     user_parts = [
         f"Source: {src}",
         f"TARGET OUTPUT LANGUAGE (mandatory): {tgt}",
         f"Tone: {tone}",
-        "Reminder: final answer language = TARGET only.",
+        "Reminder: final answer language = TARGET only. Do not polish into the source language.",
     ]
+    g = _gender_line(gender)
+    if g:
+        user_parts.append(g)
     if context and context.strip():
-        user_parts.append(f"Optional conversation context:\n{context.strip()}")
+        user_parts.append(
+            "Previous message the user was replying to "
+            "(context only — translate the NEW message below, matching tone/topic):\n"
+            + context.strip()
+        )
     user_parts.append(f"Translate into TARGET:\n{text}")
     return system, "\n\n".join(user_parts)
 

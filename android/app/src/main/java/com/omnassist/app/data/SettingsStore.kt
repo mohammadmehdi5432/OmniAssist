@@ -24,13 +24,19 @@ data class AssistSettings(
     val tone: String,
     val uiLocale: AppLocale,
     val edgeEnabled: Boolean,
+    /** true = HTTPS proxy; false = call Gemini API directly from the phone. */
+    val useProxy: Boolean = true,
+    /** Language for the modal "→ Lang" outgoing button. */
+    val replyTargetLang: String = "English",
+    val lastContextOriginal: String = "",
+    val lastContextTranslation: String = "",
+    val lastAutoTranslateFingerprint: String = "",
 ) {
     val apiKeysText: String
         get() = apiKeys.joinToString("\n")
 }
 
 class SettingsStore(context: Context) {
-    // Always use applicationContext so Activity / Service / Application share one prefs file.
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -42,25 +48,25 @@ class SettingsStore(context: Context) {
             legacy.isNotBlank() -> legacy
             else -> ""
         }
+        val ui = AppLocale.fromTag(prefs.getString(KEY_UI_LOCALE, "fa"))
         return AssistSettings(
             apiKeys = parseKeys(keysRaw),
             sourceLang = prefs.getString(KEY_SOURCE, "auto") ?: "auto",
-            // Default target follows UI locale so Persian UI → translate into Persian.
             targetLang = prefs.getString(KEY_TARGET, null)
-                ?: if (AppLocale.fromTag(prefs.getString(KEY_UI_LOCALE, "fa")) == AppLocale.PERSIAN) {
-                    "Persian"
-                } else {
-                    "English"
-                },
+                ?: if (ui == AppLocale.PERSIAN) "Persian" else "English",
             explainLang = prefs.getString(KEY_EXPLAIN, "Persian") ?: "Persian",
             tone = prefs.getString(KEY_TONE, "casual") ?: "casual",
-            uiLocale = AppLocale.fromTag(prefs.getString(KEY_UI_LOCALE, "fa")),
+            uiLocale = ui,
             edgeEnabled = prefs.getBoolean(KEY_EDGE_ENABLED, false),
+            useProxy = prefs.getBoolean(KEY_USE_PROXY, true),
+            replyTargetLang = prefs.getString(KEY_REPLY_TARGET, "English") ?: "English",
+            lastContextOriginal = prefs.getString(KEY_CTX_ORIG, "") ?: "",
+            lastContextTranslation = prefs.getString(KEY_CTX_TRANS, "") ?: "",
+            lastAutoTranslateFingerprint = prefs.getString(KEY_LAST_AUTO_FP, "") ?: "",
         )
     }
 
     fun save(settings: AssistSettings) {
-        // commit() so EdgeHandleService sees keys immediately after Save.
         prefs.edit()
             .putString(KEY_API_KEYS, settings.apiKeys.joinToString("\n"))
             .remove(KEY_API_LEGACY)
@@ -71,6 +77,11 @@ class SettingsStore(context: Context) {
             .putString(KEY_TONE, settings.tone.trim())
             .putString(KEY_UI_LOCALE, settings.uiLocale.tag)
             .putBoolean(KEY_EDGE_ENABLED, settings.edgeEnabled)
+            .putBoolean(KEY_USE_PROXY, settings.useProxy)
+            .putString(KEY_REPLY_TARGET, settings.replyTargetLang.trim())
+            .putString(KEY_CTX_ORIG, settings.lastContextOriginal)
+            .putString(KEY_CTX_TRANS, settings.lastContextTranslation)
+            .putString(KEY_LAST_AUTO_FP, settings.lastAutoTranslateFingerprint)
             .commit()
     }
 
@@ -78,9 +89,28 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean(KEY_EDGE_ENABLED, enabled).commit()
     }
 
+    fun setUseProxy(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_USE_PROXY, enabled).commit()
+    }
+
+    fun setReplyTargetLang(lang: String) {
+        prefs.edit().putString(KEY_REPLY_TARGET, lang.trim()).commit()
+    }
+
+    fun rememberTranslationContext(original: String, translation: String) {
+        prefs.edit()
+            .putString(KEY_CTX_ORIG, original.trim())
+            .putString(KEY_CTX_TRANS, translation.trim())
+            .commit()
+    }
+
+    fun rememberAutoTranslateFingerprint(fp: String) {
+        prefs.edit().putString(KEY_LAST_AUTO_FP, fp).commit()
+    }
+
     companion object {
-        /** Hardcoded proxy — not shown in UI. */
         const val PROXY_URL = "https://omnilingo.torobpulse.ir"
+        const val GEMINI_DIRECT_MODEL = "gemini-2.5-flash-lite"
 
         private const val PREFS = "omnassist_settings"
         private const val KEY_SERVER = "server_url"
@@ -92,6 +122,11 @@ class SettingsStore(context: Context) {
         private const val KEY_TONE = "tone"
         private const val KEY_UI_LOCALE = "ui_locale"
         private const val KEY_EDGE_ENABLED = "edge_enabled"
+        private const val KEY_USE_PROXY = "use_proxy"
+        private const val KEY_REPLY_TARGET = "reply_target_lang"
+        private const val KEY_CTX_ORIG = "ctx_original"
+        private const val KEY_CTX_TRANS = "ctx_translation"
+        private const val KEY_LAST_AUTO_FP = "last_auto_fp"
 
         fun parseKeys(raw: String): List<String> =
             raw.lineSequence()
@@ -120,6 +155,14 @@ val LANGUAGE_OPTIONS = listOf(
     "Korean",
 )
 
+/** Languages shown in the overlay "→ Lang" dropdown. */
+val REPLY_LANG_OPTIONS = listOf(
+    "Persian",
+    "English",
+    "Chinese (Simplified)",
+    "Chinese (Traditional)",
+)
+
 val TONE_OPTIONS = listOf(
     "casual",
     "friendly",
@@ -128,7 +171,6 @@ val TONE_OPTIONS = listOf(
     "neutral",
 )
 
-/** Stable API values → string resource for UI labels. */
 fun languageLabelRes(value: String): Int = when (value) {
     "auto" -> com.omnassist.app.R.string.lang_auto
     "Persian" -> com.omnassist.app.R.string.lang_persian
@@ -147,7 +189,6 @@ fun languageLabelRes(value: String): Int = when (value) {
     else -> com.omnassist.app.R.string.lang_english
 }
 
-/** Wikipedia Commons flag PNGs bundled as drawables. */
 fun languageFlagRes(value: String): Int = when (value) {
     "auto" -> com.omnassist.app.R.drawable.flag_un
     "Persian" -> com.omnassist.app.R.drawable.flag_ir
@@ -180,4 +221,12 @@ fun toneLabelRes(value: String): Int = when (value) {
     "flirty" -> com.omnassist.app.R.string.tone_flirty
     "neutral" -> com.omnassist.app.R.string.tone_neutral
     else -> com.omnassist.app.R.string.tone_casual
+}
+
+fun shortLangLabel(value: String): String = when (value) {
+    "Persian" -> "FA"
+    "English" -> "EN"
+    "Chinese (Simplified)" -> "简"
+    "Chinese (Traditional)" -> "繁"
+    else -> value.take(2).uppercase()
 }

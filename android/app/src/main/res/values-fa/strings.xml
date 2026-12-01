@@ -92,7 +92,23 @@
     <string name="edge_notification_text">در اپ‌های چت روی نوار لبه بزن</string>
     <string name="input_text_label">اینجا بنویس یا پیست کن</string>
     <string name="err_no_input">متنی پیدا نشد. خودت تایپ کن یا پیست کن.</string>
-    <string name="reply_en">→ انگلیسی</string>
+    <string name="reply_en">→ EN</string>
+    <string name="reply_to">→ %1$s</string>
+    <string name="gender_label">ضمیر</string>
+    <string name="gender_male">او (مذکر)</string>
+    <string name="gender_female">او (مونث)</string>
+    <string name="section_route">مسیر API</string>
+    <string name="route_proxy">از پروکسی HTTPS استفاده کن</string>
+    <string name="route_proxy_hint">روشن: از omnilingo.torobpulse.ir. خاموش: مستقیم از گوشی به Gemini (باید به Gemini دسترسی داشته باشی).</string>
+    <string name="err_invalid_key">کلید API نامعتبر یا باطل شده. در Google AI Studio چک کن.</string>
+    <string name="err_quota">سهمیه / محدودیت نرخ. کلید دیگر یا کمی صبر.</string>
+    <string name="err_timeout">زمان درخواست تمام شد. اینترنت را چک کن.</string>
+    <string name="err_blocked">جمینای این متن را بلاک کرد (فیلتر ایمنی).</string>
+    <string name="err_server">خطای سرور. کمی بعد دوباره امتحان کن.</string>
+    <string name="err_network">خطای شبکه. اینترنت / VPN را چک کن.</string>
+    <string name="err_provider">درخواست جمینای شکست خورد. دوباره بزن.</string>
+    <string name="err_question_required">اول سوالت را بنویس.</string>
+    <string name="pick_reply_lang">زبان پاسخ</string>
 </resources>
 
 

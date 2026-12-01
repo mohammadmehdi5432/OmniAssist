@@ -111,6 +111,7 @@ class MainActivity : AppCompatActivity() {
                 var uiLocale by remember { mutableStateOf(initial.uiLocale) }
                 var showKeys by remember { mutableStateOf(false) }
                 var setupOpen by remember { mutableStateOf(false) }
+                var useProxy by remember { mutableStateOf(initial.useProxy) }
                 val keys = remember {
                     mutableStateListOf<String>().also { list ->
                         if (initial.apiKeys.isEmpty()) list.add("") else list.addAll(initial.apiKeys)
@@ -128,16 +129,18 @@ class MainActivity : AppCompatActivity() {
                     nextTone: String = tone,
                     nextLocale: AppLocale = uiLocale,
                     nextKeys: List<String> = keys.toList(),
+                    nextUseProxy: Boolean = useProxy,
                 ) {
+                    val cur = store.read()
                     store.save(
-                        AssistSettings(
+                        cur.copy(
                             apiKeys = nextKeys.map { it.trim() }.filter { it.isNotEmpty() },
                             sourceLang = nextSource,
                             targetLang = nextTarget,
                             explainLang = nextExplain,
                             tone = nextTone,
                             uiLocale = nextLocale,
-                            edgeEnabled = store.read().edgeEnabled,
+                            useProxy = nextUseProxy,
                         ),
                     )
                 }
@@ -202,6 +205,26 @@ class MainActivity : AppCompatActivity() {
                                         LocaleListCompat.forLanguageTags(locale.tag),
                                     )
                                     recreate()
+                                }
+                            }
+
+                            SectionCard(
+                                title = stringResource(R.string.section_route),
+                                subtitle = stringResource(R.string.route_proxy_hint),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(stringResource(R.string.route_proxy))
+                                    Switch(
+                                        checked = useProxy,
+                                        onCheckedChange = {
+                                            useProxy = it
+                                            persist(nextUseProxy = it)
+                                        },
+                                    )
                                 }
                             }
 

@@ -28,6 +28,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
@@ -37,11 +38,15 @@ import com.omnassist.app.OmniAccessibilityService
 import com.omnassist.app.OmniAssistApp
 import com.omnassist.app.R
 import com.omnassist.app.data.AssistSettings
+import com.omnassist.app.data.REPLY_LANG_OPTIONS
 import com.omnassist.app.data.SettingsStore
+import com.omnassist.app.data.languageLabelRes
+import com.omnassist.app.data.shortLangLabel
 import com.omnassist.app.network.AssistAction
 import com.omnassist.app.network.AssistApi
 import com.omnassist.app.network.AssistResult
 import com.omnassist.app.util.ChatPlaceholders
+import com.omnassist.app.util.LanguageHeuristics
 import com.omnassist.app.util.MarkdownLite
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,8 +69,15 @@ class EdgeHandleService : Service() {
     private var panelResultScroll: ScrollView? = null
     private var panelProgress: ProgressBar? = null
     private var btnExpand: ImageButton? = null
+    private var btnReply: Button? = null
+    private var genderRow: View? = null
+    private var btnGenderM: Button? = null
+    private var btnGenderF: Button? = null
     private var autoTranslateStarted = false
     private var panelExpanded = false
+    /** null | masculine | feminine */
+    private var selectedGender: String? = null
+    private var pendingSourceTextForContext: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -181,24 +193,51 @@ class EdgeHandleService : Service() {
         val btnClose = root.findViewById<ImageButton>(R.id.btn_close)
         val expandBtn = root.findViewById<ImageButton>(R.id.btn_expand)
         val btnClearInput = root.findViewById<ImageButton>(R.id.btn_clear_input)
+        val genderRowView = root.findViewById<View>(R.id.overlay_gender_row)
+        val genderM = root.findViewById<Button>(R.id.btn_gender_m)
+        val genderF = root.findViewById<Button>(R.id.btn_gender_f)
 
         root.setOnClickListener { dismissPanel() }
         card.setOnClickListener { /* block dismiss */ }
 
+        selectedGender = null
         fun syncClearVisibility() {
             btnClearInput.visibility =
                 if (input.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         }
+        fun syncGenderRow() {
+            val show = LanguageHeuristics.containsGenderPronouns(input.text?.toString().orEmpty())
+            genderRowView.visibility = if (show) View.VISIBLE else View.GONE
+            if (!show) selectedGender = null
+            refreshGenderButtons()
+        }
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) = syncClearVisibility()
+            override fun afterTextChanged(s: Editable?) {
+                syncClearVisibility()
+                syncGenderRow()
+            }
         })
         btnClearInput.setOnClickListener {
             input.setText("")
             panelResult?.text = ""
             autoTranslateStarted = false
+            selectedGender = null
+            syncGenderRow()
             input.requestFocus()
+        }
+        genderM.setOnClickListener {
+            selectedGender = if (selectedGender == "masculine") null else "masculine"
+            refreshGenderButtons()
+            val t = input.text?.toString().orEmpty()
+            if (t.isNotBlank()) runTranslate(t, outgoing = true)
+        }
+        genderF.setOnClickListener {
+            selectedGender = if (selectedGender == "feminine") null else "feminine"
+            refreshGenderButtons()
+            val t = input.text?.toString().orEmpty()
+            if (t.isNotBlank()) runTranslate(t, outgoing = true)
         }
 
         if (cleaned.isNotBlank()) {
@@ -206,6 +245,7 @@ class EdgeHandleService : Service() {
             input.setSelection(cleaned.length)
         }
         syncClearVisibility()
+        syncGenderRow()
 
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -231,8 +271,13 @@ class EdgeHandleService : Service() {
         panelResultScroll = resultScroll
         panelProgress = progress
         btnExpand = expandBtn
+        this.btnReply = btnReply
+        genderRow = genderRowView
+        btnGenderM = genderM
+        btnGenderF = genderF
 
         expandBtn.setOnClickListener { setPanelExpanded(!panelExpanded) }
+        refreshReplyButtonLabel()
 
         if (input.text.isNullOrBlank()) {
             root.postDelayed({
@@ -249,7 +294,7 @@ class EdgeHandleService : Service() {
         }
 
         btnTranslate.setOnClickListener {
-            runAssist(input.text.toString(), AssistAction.TRANSLATE, renderMarkdown = false)
+            runTranslate(input.text.toString(), outgoing = true)
         }
         btnExplain.setOnClickListener {
             runAssist(
@@ -259,14 +304,18 @@ class EdgeHandleService : Service() {
                 afterOk = { setPanelExpanded(true) },
             )
         }
-        btnReply.setOnClickListener {
-            // User writes their own reply; detect source, translate to English only.
-            runAssist(
-                input.text.toString(),
-                AssistAction.TRANSLATE,
-                settingsOverride = { it.copy(sourceLang = "auto", targetLang = "English") },
-                renderMarkdown = false,
-            )
+        btnReply.setOnClickListener { v ->
+            // Tap opens language picker, then translates draft → chosen language.
+            showReplyLangMenu(v) { lang ->
+                runAssist(
+                    input.text.toString(),
+                    AssistAction.TRANSLATE,
+                    settingsOverride = { it.copy(sourceLang = "auto", targetLang = lang) },
+                    renderMarkdown = false,
+                    useContext = true,
+                    rememberAsIncoming = false,
+                )
+            }
         }
         btnCopy.setOnClickListener {
             val out = result.text?.toString().orEmpty()
@@ -277,7 +326,6 @@ class EdgeHandleService : Service() {
         btnReplace.setOnClickListener {
             val out = result.text?.toString().orEmpty()
             if (out.isBlank()) return@setOnClickListener
-            // Clipboard backup + close overlay so chat field can regain focus.
             copyText(out)
             dismissPanel()
             OmniAccessibilityService.replaceAfterDelay(this, out, 400L) { replaced ->
@@ -291,6 +339,33 @@ class EdgeHandleService : Service() {
         btnClose.setOnClickListener { dismissPanel() }
     }
 
+    private fun refreshReplyButtonLabel() {
+        val lang = store.read().replyTargetLang
+        btnReply?.text = getString(R.string.reply_to, shortLangLabel(lang))
+    }
+
+    private fun refreshGenderButtons() {
+        val selectedBg = 0xFFDCE8FF.toInt()
+        val normalBg = 0xFFEEF3FF.toInt()
+        btnGenderM?.setBackgroundColor(if (selectedGender == "masculine") selectedBg else normalBg)
+        btnGenderF?.setBackgroundColor(if (selectedGender == "feminine") selectedBg else normalBg)
+    }
+
+    private fun showReplyLangMenu(anchor: View, onPicked: (String) -> Unit) {
+        val popup = PopupMenu(ContextThemeWrapper(this, R.style.Theme_OmniAssist), anchor)
+        REPLY_LANG_OPTIONS.forEachIndexed { index, lang ->
+            popup.menu.add(0, index, index, getString(languageLabelRes(lang)))
+        }
+        popup.setOnMenuItemClickListener { item ->
+            val lang = REPLY_LANG_OPTIONS.getOrNull(item.itemId) ?: return@setOnMenuItemClickListener false
+            store.setReplyTargetLang(lang)
+            refreshReplyButtonLabel()
+            onPicked(lang)
+            true
+        }
+        popup.show()
+    }
+
     private fun maybeAutoTranslate() {
         if (autoTranslateStarted) return
         val text = panelInput?.text?.toString()?.trim().orEmpty()
@@ -300,15 +375,60 @@ class EdgeHandleService : Service() {
             setResultPlain(getString(R.string.err_no_keys))
             return
         }
+        val fp = LanguageHeuristics.fingerprint(text)
+        if (fp.isNotEmpty() && fp == settings.lastAutoTranslateFingerprint) {
+            // Already translated this clipboard/message — skip to save tokens.
+            autoTranslateStarted = true
+            if (settings.lastContextTranslation.isNotBlank() &&
+                fp == LanguageHeuristics.fingerprint(settings.lastContextOriginal)
+            ) {
+                setResultPlain(settings.lastContextTranslation)
+            }
+            return
+        }
         autoTranslateStarted = true
-        runAssist(text, AssistAction.TRANSLATE, renderMarkdown = false)
+        runTranslate(text, outgoing = false)
+    }
+
+    private fun runTranslate(text: String, outgoing: Boolean) {
+        val base = store.read()
+        val target = if (outgoing) {
+            LanguageHeuristics.resolveTranslateTarget(
+                text = text,
+                readingTarget = base.targetLang,
+                replyTarget = base.replyTargetLang,
+            )
+        } else {
+            base.targetLang
+        }
+        runAssist(
+            text,
+            AssistAction.TRANSLATE,
+            settingsOverride = {
+                it.copy(
+                    sourceLang = if (outgoing) "auto" else it.sourceLang,
+                    targetLang = target,
+                )
+            },
+            renderMarkdown = false,
+            useContext = outgoing,
+            rememberAsIncoming = !outgoing,
+        )
     }
 
     private fun mapError(code: String): String = when (code) {
         "NO_KEYS" -> getString(R.string.err_no_keys)
         "EMPTY" -> getString(R.string.err_empty)
         "FAILED" -> getString(R.string.err_failed)
-        else -> code
+        "ERR_INVALID_KEY" -> getString(R.string.err_invalid_key)
+        "ERR_QUOTA" -> getString(R.string.err_quota)
+        "ERR_TIMEOUT" -> getString(R.string.err_timeout)
+        "ERR_BLOCKED" -> getString(R.string.err_blocked)
+        "ERR_SERVER" -> getString(R.string.err_server)
+        "ERR_NETWORK" -> getString(R.string.err_network)
+        "ERR_PROVIDER" -> getString(R.string.err_provider)
+        "ERR_QUESTION_REQUIRED" -> getString(R.string.err_question_required)
+        else -> if (code.startsWith("ERR_")) getString(R.string.err_provider) else code
     }
 
     private fun setResultPlain(text: String) {
@@ -330,6 +450,8 @@ class EdgeHandleService : Service() {
         settingsOverride: ((AssistSettings) -> AssistSettings)? = null,
         renderMarkdown: Boolean,
         afterOk: (() -> Unit)? = null,
+        useContext: Boolean = false,
+        rememberAsIncoming: Boolean = false,
     ) {
         val t = text.trim()
         if (t.isBlank()) {
@@ -342,15 +464,50 @@ class EdgeHandleService : Service() {
             return
         }
         val settings = settingsOverride?.invoke(base) ?: base
+        val contextText = if (useContext && base.lastContextOriginal.isNotBlank()) {
+            buildString {
+                append(base.lastContextOriginal)
+                if (base.lastContextTranslation.isNotBlank()) {
+                    append("\n→ ")
+                    append(base.lastContextTranslation)
+                }
+            }
+        } else {
+            null
+        }
+        val gender = selectedGender
+        pendingSourceTextForContext = t
         panelProgress?.visibility = View.VISIBLE
         setResultPlain("")
         scope.launch {
-            when (val res = api.assist(settings, action, t, null)) {
+            when (
+                val res = api.assist(
+                    settings = settings,
+                    action = action,
+                    text = t,
+                    question = null,
+                    context = contextText,
+                    gender = gender,
+                )
+            ) {
                 is AssistResult.Ok -> {
                     setResultContent(res.text, renderMarkdown)
+                    if (action == AssistAction.TRANSLATE) {
+                        val src = pendingSourceTextForContext.orEmpty()
+                        if (rememberAsIncoming) {
+                            store.rememberTranslationContext(src, res.text)
+                            store.rememberAutoTranslateFingerprint(
+                                LanguageHeuristics.fingerprint(src),
+                            )
+                        } else if (useContext) {
+                            // Outgoing reply — keep previous incoming context.
+                        } else {
+                            store.rememberTranslationContext(src, res.text)
+                        }
+                    }
                     afterOk?.invoke()
                 }
-                is AssistResult.Err -> setResultPlain(mapError(res.message))
+                is AssistResult.Err -> setResultPlain(mapError(res.code))
             }
             panelProgress?.visibility = View.GONE
         }
@@ -403,8 +560,14 @@ class EdgeHandleService : Service() {
         panelResultScroll = null
         panelProgress = null
         btnExpand = null
+        btnReply = null
+        genderRow = null
+        btnGenderM = null
+        btnGenderF = null
         autoTranslateStarted = false
         panelExpanded = false
+        selectedGender = null
+        pendingSourceTextForContext = null
     }
 
     override fun onDestroy() {

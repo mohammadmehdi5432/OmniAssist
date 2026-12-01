@@ -93,7 +93,23 @@
     <string name="edge_notification_text">Tap edge handle in chat apps to open OmniAssist</string>
     <string name="input_text_label">Type or paste here</string>
     <string name="err_no_input">No text detected. Type or paste your text.</string>
-    <string name="reply_en">→ English</string>
+    <string name="reply_en">→ EN</string>
+    <string name="reply_to">→ %1$s</string>
+    <string name="gender_label">Pronoun</string>
+    <string name="gender_male">He / مذکر</string>
+    <string name="gender_female">She / مونث</string>
+    <string name="section_route">API route</string>
+    <string name="route_proxy">Use HTTPS proxy</string>
+    <string name="route_proxy_hint">On: through omnilingo.torobpulse.ir. Off: phone → Gemini directly (needs working Gemini access).</string>
+    <string name="err_invalid_key">API key invalid or revoked. Check Google AI Studio.</string>
+    <string name="err_quota">Quota / rate limit hit. Try another key or wait.</string>
+    <string name="err_timeout">Request timed out. Check network and retry.</string>
+    <string name="err_blocked">Gemini blocked this text (safety filter).</string>
+    <string name="err_server">Server error. Try again in a moment.</string>
+    <string name="err_network">Network error. Check internet / VPN.</string>
+    <string name="err_provider">Gemini request failed. Try again.</string>
+    <string name="err_question_required">Write a question first.</string>
+    <string name="pick_reply_lang">Reply language</string>
 </resources>
 
 

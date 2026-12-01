@@ -150,7 +150,15 @@ private fun AssistPanelContent(
         "NO_KEYS" -> context.getString(R.string.err_no_keys)
         "EMPTY" -> context.getString(R.string.err_empty)
         "FAILED" -> context.getString(R.string.err_failed)
-        else -> code
+        "ERR_INVALID_KEY" -> context.getString(R.string.err_invalid_key)
+        "ERR_QUOTA" -> context.getString(R.string.err_quota)
+        "ERR_TIMEOUT" -> context.getString(R.string.err_timeout)
+        "ERR_BLOCKED" -> context.getString(R.string.err_blocked)
+        "ERR_SERVER" -> context.getString(R.string.err_server)
+        "ERR_NETWORK" -> context.getString(R.string.err_network)
+        "ERR_PROVIDER" -> context.getString(R.string.err_provider)
+        "ERR_QUESTION_REQUIRED" -> context.getString(R.string.err_question_required)
+        else -> if (code.startsWith("ERR_")) context.getString(R.string.err_provider) else code
     }
 
     fun run(action: AssistAction) {
@@ -163,10 +171,11 @@ private fun AssistPanelContent(
             error = null
             when (
                 val res = api.assist(
-                    settings,
-                    action,
-                    inputText,
-                    question.takeIf { action == AssistAction.ASK },
+                    settings = settings,
+                    action = action,
+                    text = inputText,
+                    question = question.takeIf { action == AssistAction.ASK },
+                    context = settings.lastContextOriginal.takeIf { it.isNotBlank() },
                 )
             ) {
                 is AssistResult.Ok -> {
@@ -175,7 +184,7 @@ private fun AssistPanelContent(
                 }
                 is AssistResult.Err -> {
                     result = ""
-                    error = mapError(res.message)
+                    error = mapError(res.code)
                 }
             }
             loading = false

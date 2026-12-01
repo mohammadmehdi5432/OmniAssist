@@ -77,6 +77,24 @@
     <string name="accessibility_description">OmniAssist 会读取你选中的文字以便翻译或解释。仅在点击无障碍按钮/快捷方式时工作。</string>
     <string name="a11y_no_selection">请先选中文字，再点无障碍按钮。</string>
     <string name="reply_en">→ 英语</string>
+
+    <string name="reply_to">→ %1$s</string>
+    <string name="gender_label">代词</string>
+    <string name="gender_male">他</string>
+    <string name="gender_female">她</string>
+    <string name="section_route">API 路径</string>
+    <string name="route_proxy">使用 HTTPS 代理</string>
+    <string name="route_proxy_hint">开：经 omnilingo.torobpulse.ir。关：手机直连 Gemini。</string>
+    <string name="err_invalid_key">API 密钥无效或已撤销。</string>
+    <string name="err_quota">配额/限流。请换密钥或稍后再试。</string>
+    <string name="err_timeout">请求超时。请检查网络。</string>
+    <string name="err_blocked">Gemini 拦截了该文本。</string>
+    <string name="err_server">服务器错误。请稍后再试。</string>
+    <string name="err_network">网络错误。请检查网络/VPN。</string>
+    <string name="err_provider">Gemini 请求失败。请重试。</string>
+    <string name="err_question_required">请先输入问题。</string>
+    <string name="pick_reply_lang">回复语言</string>
+
 </resources>
 
 
