@@ -2,8 +2,16 @@ package com.omnassist.app.util
 
 object LanguageHeuristics {
 
-    private val genderPronouns = Regex(
-        """\b(he|she|him|her|his|hers|himself|herself)\b""",
+    private val masculinePronouns = Regex(
+        """\b(he|him|his|himself)\b|他(?!们)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val femininePronouns = Regex(
+        """\b(she|her|hers|herself)\b|她(?!们)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val anyGenderPronouns = Regex(
+        """\b(he|she|him|her|his|hers|himself|herself)\b|[他她](?!们)""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -27,7 +35,21 @@ object LanguageHeuristics {
         else -> false
     }
 
-    fun containsGenderPronouns(text: String): Boolean = genderPronouns.containsMatchIn(text)
+    fun containsGenderPronouns(text: String): Boolean = anyGenderPronouns.containsMatchIn(text)
+
+    /**
+     * Infer referent gender from he/she (or 他/她).
+     * Returns null when both (or neither) appear so the user can choose.
+     */
+    fun inferGender(text: String): String? {
+        val hasM = masculinePronouns.containsMatchIn(text)
+        val hasF = femininePronouns.containsMatchIn(text)
+        return when {
+            hasF && !hasM -> "feminine"
+            hasM && !hasF -> "masculine"
+            else -> null
+        }
+    }
 
     /**
      * Translate button: if the draft is already in the reading-target language,

@@ -77,6 +77,8 @@ class EdgeHandleService : Service() {
     private var panelExpanded = false
     /** null | masculine | feminine */
     private var selectedGender: String? = null
+    /** Whether the current panel translate should treat text as an outgoing draft. */
+    private var panelOutgoingMode = false
     private var pendingSourceTextForContext: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -201,14 +203,20 @@ class EdgeHandleService : Service() {
         card.setOnClickListener { /* block dismiss */ }
 
         selectedGender = null
+        panelOutgoingMode = false
         fun syncClearVisibility() {
             btnClearInput.visibility =
                 if (input.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         }
-        fun syncGenderRow() {
-            val show = LanguageHeuristics.containsGenderPronouns(input.text?.toString().orEmpty())
+        fun syncGenderRow(preferInfer: Boolean = false) {
+            val text = input.text?.toString().orEmpty()
+            val show = LanguageHeuristics.containsGenderPronouns(text)
             genderRowView.visibility = if (show) View.VISIBLE else View.GONE
-            if (!show) selectedGender = null
+            if (!show) {
+                selectedGender = null
+            } else if (preferInfer || selectedGender == null) {
+                LanguageHeuristics.inferGender(text)?.let { selectedGender = it }
+            }
             refreshGenderButtons()
         }
         input.addTextChangedListener(object : TextWatcher {
@@ -216,7 +224,8 @@ class EdgeHandleService : Service() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
                 syncClearVisibility()
-                syncGenderRow()
+                // Keep a manual override while pronouns remain; re-infer only if unset.
+                syncGenderRow(preferInfer = false)
             }
         })
         btnClearInput.setOnClickListener {
@@ -224,28 +233,27 @@ class EdgeHandleService : Service() {
             panelResult?.text = ""
             autoTranslateStarted = false
             selectedGender = null
+            panelOutgoingMode = false
             syncGenderRow()
             input.requestFocus()
         }
         genderM.setOnClickListener {
-            selectedGender = if (selectedGender == "masculine") null else "masculine"
+            selectedGender = "masculine"
             refreshGenderButtons()
             val t = input.text?.toString().orEmpty()
-            if (t.isNotBlank()) runTranslate(t, outgoing = true)
+            if (t.isNotBlank()) runTranslate(t, outgoing = panelOutgoingMode)
         }
         genderF.setOnClickListener {
-            selectedGender = if (selectedGender == "feminine") null else "feminine"
+            selectedGender = "feminine"
             refreshGenderButtons()
             val t = input.text?.toString().orEmpty()
-            if (t.isNotBlank()) runTranslate(t, outgoing = true)
+            if (t.isNotBlank()) runTranslate(t, outgoing = panelOutgoingMode)
         }
 
         if (cleaned.isNotBlank()) {
             input.setText(cleaned)
             input.setSelection(cleaned.length)
         }
-        syncClearVisibility()
-        syncGenderRow()
 
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -275,6 +283,9 @@ class EdgeHandleService : Service() {
         genderRow = genderRowView
         btnGenderM = genderM
         btnGenderF = genderF
+
+        syncClearVisibility()
+        syncGenderRow(preferInfer = true)
 
         expandBtn.setOnClickListener { setPanelExpanded(!panelExpanded) }
         refreshReplyButtonLabel()
@@ -345,10 +356,17 @@ class EdgeHandleService : Service() {
     }
 
     private fun refreshGenderButtons() {
-        val selectedBg = 0xFFDCE8FF.toInt()
-        val normalBg = 0xFFEEF3FF.toInt()
-        btnGenderM?.setBackgroundColor(if (selectedGender == "masculine") selectedBg else normalBg)
-        btnGenderF?.setBackgroundColor(if (selectedGender == "feminine") selectedBg else normalBg)
+        fun style(btn: Button?, selected: Boolean) {
+            btn ?: return
+            btn.setBackgroundResource(
+                if (selected) R.drawable.bg_overlay_chip_selected
+                else R.drawable.bg_overlay_chip,
+            )
+            btn.setTextColor(if (selected) 0xFF1E3A8A.toInt() else 0xFF1D4ED8.toInt())
+            btn.alpha = if (selected || selectedGender == null) 1f else 0.7f
+        }
+        style(btnGenderM, selectedGender == "masculine")
+        style(btnGenderF, selectedGender == "feminine")
     }
 
     private fun showReplyLangMenu(anchor: View, onPicked: (String) -> Unit) {
@@ -379,6 +397,11 @@ class EdgeHandleService : Service() {
         if (fp.isNotEmpty() && fp == settings.lastAutoTranslateFingerprint) {
             // Already translated this clipboard/message — skip to save tokens.
             autoTranslateStarted = true
+            panelOutgoingMode = false
+            if (selectedGender == null) {
+                selectedGender = LanguageHeuristics.inferGender(text)
+                refreshGenderButtons()
+            }
             if (settings.lastContextTranslation.isNotBlank() &&
                 fp == LanguageHeuristics.fingerprint(settings.lastContextOriginal)
             ) {
@@ -391,6 +414,7 @@ class EdgeHandleService : Service() {
     }
 
     private fun runTranslate(text: String, outgoing: Boolean) {
+        panelOutgoingMode = outgoing
         val base = store.read()
         val target = if (outgoing) {
             LanguageHeuristics.resolveTranslateTarget(
@@ -400,6 +424,13 @@ class EdgeHandleService : Service() {
             )
         } else {
             base.targetLang
+        }
+        // Prefer explicit chip; otherwise infer from he/she / 他/她 in this text.
+        if (selectedGender == null) {
+            selectedGender = LanguageHeuristics.inferGender(text)
+            refreshGenderButtons()
+            genderRow?.visibility =
+                if (LanguageHeuristics.containsGenderPronouns(text)) View.VISIBLE else View.GONE
         }
         runAssist(
             text,
@@ -567,6 +598,7 @@ class EdgeHandleService : Service() {
         autoTranslateStarted = false
         panelExpanded = false
         selectedGender = null
+        panelOutgoingMode = false
         pendingSourceTextForContext = null
     }
 

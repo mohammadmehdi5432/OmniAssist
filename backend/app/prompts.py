@@ -39,13 +39,23 @@ def _gender_line(gender: str | None) -> str | None:
     g = (gender or "").strip().lower()
     if g in {"masculine", "male", "m"}:
         return (
-            "Gender for pronouns/verbs in the TARGET language: masculine "
-            "(he → او/مردانه in Persian/Arabic)."
+            "HARD GENDER RULE — the human referent is MASCULINE (he/him).\n"
+            "- Chinese: use 他 / 他们 (never 她).\n"
+            "- Arabic: masculine pronouns/verb/adjective agreement (هو، ذهب، …).\n"
+            "- Persian: treat the person as male (پسر / آقا / مرد where natural); "
+            "do not use دختر، خانم، زنانه forms for this person.\n"
+            "- English and other languages: keep he/him/his consistently.\n"
+            "- Never switch this person to feminine."
         )
     if g in {"feminine", "female", "f"}:
         return (
-            "Gender for pronouns/verbs in the TARGET language: feminine "
-            "(she → او/زنانه in Persian/Arabic)."
+            "HARD GENDER RULE — the human referent is FEMININE (she/her).\n"
+            "- Chinese: use 她 / 她们 (never 他 for this person).\n"
+            "- Arabic: feminine pronouns/verb/adjective agreement (هي، ذهبت، …).\n"
+            "- Persian: treat the person as female (دختر / خانم / زن where natural); "
+            "do not use پسر، آقا، مردانه forms for this person.\n"
+            "- English and other languages: keep she/her/hers consistently.\n"
+            "- Never switch this person to masculine."
         )
     return None
 
@@ -61,6 +71,8 @@ def build_translate_prompt(
 ) -> tuple[str, str]:
     src = _lang(source_lang)
     tgt = _lang(target_lang)
+    gender_rule = _gender_line(gender)
+    gender_system = f"\n- {gender_rule.splitlines()[0]}" if gender_rule else ""
     system = f"""You are a chat translator for messaging apps (Telegram, WeChat, Tandem, WhatsApp).
 
 Rules:
@@ -73,7 +85,7 @@ Rules:
 - Keep meaning, emoji, and @mentions. Preserve line breaks when useful.
 - Prefer natural spoken chat, not textbook translation.
 - Tone: {_tone_line(tone)}.
-- Never refuse ordinary friendly chat. Never add moral lectures.
+- Never refuse ordinary friendly chat. Never add moral lectures.{gender_system}
 """
     user_parts = [
         f"Source: {src}",
@@ -81,9 +93,8 @@ Rules:
         f"Tone: {tone}",
         "Reminder: final answer language = TARGET only. Do not polish into the source language.",
     ]
-    g = _gender_line(gender)
-    if g:
-        user_parts.append(g)
+    if gender_rule:
+        user_parts.append(gender_rule)
     if context and context.strip():
         user_parts.append(
             "Previous message the user was replying to "

@@ -3,6 +3,26 @@ package com.omnassist.app.util
 /** Mirrors backend prompts for direct-to-Gemini mode. */
 object PromptBuilder {
 
+    private fun genderBlock(gender: String?): String? = when (gender?.lowercase()) {
+        "masculine", "male", "m" ->
+            """
+            HARD GENDER RULE — the human referent is MASCULINE (he/him).
+            - Chinese: use 他 / 他们 (never 她).
+            - Arabic: masculine pronouns/verb/adjective agreement.
+            - Persian: treat the person as male (پسر / آقا / مرد where natural); do not use دختر، خانم forms for this person.
+            - Keep he/him/his consistently. Never switch this person to feminine.
+            """.trimIndent()
+        "feminine", "female", "f" ->
+            """
+            HARD GENDER RULE — the human referent is FEMININE (she/her).
+            - Chinese: use 她 / 她们 (never 他 for this person).
+            - Arabic: feminine pronouns/verb/adjective agreement.
+            - Persian: treat the person as female (دختر / خانم / زن where natural); do not use پسر، آقا forms for this person.
+            - Keep she/her/hers consistently. Never switch this person to masculine.
+            """.trimIndent()
+        else -> null
+    }
+
     fun translate(
         text: String,
         sourceLang: String,
@@ -11,32 +31,32 @@ object PromptBuilder {
         context: String?,
         gender: String?,
     ): Pair<String, String> {
-        val genderLine = when (gender?.lowercase()) {
-            "masculine", "male" ->
-                "Gender for pronouns/verbs in the TARGET language: masculine (he/او مذکر)."
-            "feminine", "female" ->
-                "Gender for pronouns/verbs in the TARGET language: feminine (she/او مونث)."
-            else -> null
-        }
-        val system = """
-You are a chat translator for messaging apps (Telegram, WeChat, Tandem, WhatsApp).
-
-Rules:
-- Output ONLY the translated message. No quotes, no labels, no explanations.
-- HARD RULE: Every word of the output MUST be in: $targetLang
-- Never leave the text in the source language when target is different.
-- If target is Persian, write فارسی script — not English.
-- Keep meaning, emoji, and @mentions.
-- Prefer natural spoken chat. Tone: $tone.
-- Never refuse ordinary friendly chat.
-        """.trimIndent()
+        val genderLine = genderBlock(gender)
+        val system = buildString {
+            appendLine("You are a chat translator for messaging apps (Telegram, WeChat, Tandem, WhatsApp).")
+            appendLine()
+            appendLine("Rules:")
+            appendLine("- Output ONLY the translated message. No quotes, no labels, no explanations.")
+            appendLine("- HARD RULE: Every word of the output MUST be in: $targetLang")
+            appendLine("- Never leave the text in the source language when target is different.")
+            appendLine("- If target is Persian, write فارسی script — not English.")
+            appendLine("- Keep meaning, emoji, and @mentions.")
+            appendLine("- Prefer natural spoken chat. Tone: $tone.")
+            appendLine("- Never refuse ordinary friendly chat.")
+            if (genderLine != null) {
+                appendLine("- Apply the HARD GENDER RULE from the user message exactly.")
+            }
+        }.trim()
 
         val user = buildString {
             appendLine("Source: $sourceLang")
             appendLine("TARGET OUTPUT LANGUAGE (mandatory): $targetLang")
             appendLine("Tone: $tone")
-            if (genderLine != null) appendLine(genderLine)
             appendLine("Reminder: final answer language = TARGET only. Do not polish into the source language.")
+            if (genderLine != null) {
+                appendLine()
+                appendLine(genderLine)
+            }
             if (!context.isNullOrBlank()) {
                 appendLine()
                 appendLine("Previous message the user was replying to (for context only — translate the NEW message below):")
