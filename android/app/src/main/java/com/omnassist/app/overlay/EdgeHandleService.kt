@@ -510,6 +510,7 @@ class EdgeHandleService : Service() {
         } else {
             tv.text = text
         }
+        panelResultScroll?.post { panelResultScroll?.scrollTo(0, 0) }
     }
 
     private fun runAssist(
@@ -612,7 +613,7 @@ class EdgeHandleService : Service() {
             input?.visibility = View.VISIBLE
             scroll.layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(160),
+                dp(180),
             )
             btnExpand?.setImageResource(R.drawable.ic_expand)
             btnExpand?.contentDescription = getString(R.string.expand)
