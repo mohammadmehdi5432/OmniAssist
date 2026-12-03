@@ -74,13 +74,16 @@ class EdgeHandleService : Service() {
     private var genderRow: View? = null
     private var btnGenderM: Button? = null
     private var btnGenderF: Button? = null
+    private var selectorView: ScreenTextSelectorView? = null
     private var autoTranslateStarted = false
     private var panelExpanded = false
     /** null | masculine | feminine */
     private var selectedGender: String? = null
     /** Whether the current panel translate should treat text as an outgoing draft. */
     private var panelOutgoingMode = false
+    private var panelExplicitTargetLang: String? = null
     private var pendingSourceTextForContext: String? = null
+    private var requestSeq = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -167,12 +170,17 @@ class EdgeHandleService : Service() {
     }
 
     private fun showPanel(initialText: String) {
+        dismissSelector()
         val cleaned = ChatPlaceholders.realTextOrEmpty(initialText)
         if (panelRoot != null) {
             if (cleaned.isNotBlank()) {
+                setPanelExpanded(false)
                 panelInput?.setText(cleaned)
                 panelInput?.setSelection(cleaned.length)
                 autoTranslateStarted = false
+                selectedGender = LanguageHeuristics.inferGender(cleaned)
+                refreshGenderButtons()
+                genderRow?.visibility = View.VISIBLE
                 maybeAutoTranslate()
             }
             panelInput?.requestFocus()
@@ -195,6 +203,7 @@ class EdgeHandleService : Service() {
         val btnCopy = root.findViewById<Button>(R.id.btn_copy)
         val btnReplace = root.findViewById<Button>(R.id.btn_replace)
         val btnClose = root.findViewById<ImageButton>(R.id.btn_close)
+        val btnPickScreen = root.findViewById<Button>(R.id.btn_pick_screen)
         val expandBtn = root.findViewById<ImageButton>(R.id.btn_expand)
         val btnClearInput = root.findViewById<ImageButton>(R.id.btn_clear_input)
         val genderRowView = root.findViewById<View>(R.id.overlay_gender_row)
@@ -206,13 +215,14 @@ class EdgeHandleService : Service() {
 
         selectedGender = null
         panelOutgoingMode = false
+        panelExplicitTargetLang = null
         fun syncClearVisibility() {
             btnClearInput.visibility =
                 if (input.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         }
         fun syncGenderRow(preferInfer: Boolean = false) {
             val text = input.text?.toString().orEmpty()
-            val show = LanguageHeuristics.containsGenderPronouns(text)
+            val show = text.isNotBlank()
             genderRowView.visibility = if (show) View.VISIBLE else View.GONE
             if (!show) {
                 selectedGender = null
@@ -226,7 +236,7 @@ class EdgeHandleService : Service() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
                 syncClearVisibility()
-                // Keep a manual override while pronouns remain; re-infer only if unset.
+                // Keep a manual override while text remains; re-infer only if unset.
                 syncGenderRow(preferInfer = false)
             }
         })
@@ -236,20 +246,29 @@ class EdgeHandleService : Service() {
             autoTranslateStarted = false
             selectedGender = null
             panelOutgoingMode = false
+            panelExplicitTargetLang = null
             syncGenderRow()
             input.requestFocus()
         }
-        genderM.setOnClickListener {
-            selectedGender = "masculine"
-            refreshGenderButtons()
+        fun retranslateForGender() {
             val t = input.text?.toString().orEmpty()
-            if (t.isNotBlank()) runTranslate(t, outgoing = panelOutgoingMode)
+            if (t.isBlank()) return
+            val explicit = panelExplicitTargetLang
+            if (explicit != null) {
+                runReplyTranslate(t, explicit)
+            } else {
+                runTranslate(t, outgoing = panelOutgoingMode)
+            }
+        }
+        genderM.setOnClickListener {
+            selectedGender = if (selectedGender == "masculine") null else "masculine"
+            refreshGenderButtons()
+            retranslateForGender()
         }
         genderF.setOnClickListener {
-            selectedGender = "feminine"
+            selectedGender = if (selectedGender == "feminine") null else "feminine"
             refreshGenderButtons()
-            val t = input.text?.toString().orEmpty()
-            if (t.isNotBlank()) runTranslate(t, outgoing = panelOutgoingMode)
+            retranslateForGender()
         }
 
         if (cleaned.isNotBlank()) {
@@ -300,12 +319,15 @@ class EdgeHandleService : Service() {
                 if (clip.isNotBlank() && input.text.isNullOrBlank()) {
                     input.setText(clip)
                     input.setSelection(clip.length)
+                    syncGenderRow(preferInfer = true)
                 }
                 maybeAutoTranslate()
             }, 120)
         } else {
             maybeAutoTranslate()
         }
+
+        btnPickScreen.setOnClickListener { startScreenTextSelection() }
 
         btnTranslate.setOnClickListener {
             runTranslate(input.text.toString(), outgoing = true)
@@ -357,6 +379,7 @@ class EdgeHandleService : Service() {
 
     private fun runReplyTranslate(text: String, lang: String) {
         panelOutgoingMode = true
+        panelExplicitTargetLang = lang
         runAssist(
             text,
             AssistAction.TRANSLATE,
@@ -427,6 +450,7 @@ class EdgeHandleService : Service() {
 
     private fun runTranslate(text: String, outgoing: Boolean) {
         panelOutgoingMode = outgoing
+        panelExplicitTargetLang = null
         val base = store.read()
         val target = if (outgoing) {
             LanguageHeuristics.resolveTranslateTarget(
@@ -441,8 +465,9 @@ class EdgeHandleService : Service() {
         if (selectedGender == null) {
             selectedGender = LanguageHeuristics.inferGender(text)
             refreshGenderButtons()
-            genderRow?.visibility =
-                if (LanguageHeuristics.containsGenderPronouns(text)) View.VISIBLE else View.GONE
+        }
+        if (text.isNotBlank()) {
+            genderRow?.visibility = View.VISIBLE
         }
         runAssist(
             text,
@@ -521,19 +546,20 @@ class EdgeHandleService : Service() {
         }
         val gender = selectedGender
         pendingSourceTextForContext = t
+        val mySeq = ++requestSeq
         panelProgress?.visibility = View.VISIBLE
         setResultPlain("")
         scope.launch {
-            when (
-                val res = api.assist(
-                    settings = settings,
-                    action = action,
-                    text = t,
-                    question = null,
-                    context = contextText,
-                    gender = gender,
-                )
-            ) {
+            val res = api.assist(
+                settings = settings,
+                action = action,
+                text = t,
+                question = null,
+                context = contextText,
+                gender = gender,
+            )
+            if (mySeq != requestSeq || panelRoot == null) return@launch
+            when (res) {
                 is AssistResult.Ok -> {
                     setResultContent(res.text, renderMarkdown)
                     if (action == AssistAction.TRANSLATE) {
@@ -595,7 +621,65 @@ class EdgeHandleService : Service() {
         card.requestLayout()
     }
 
+    private fun startScreenTextSelection() {
+        if (!OmniAccessibilityService.isConnected()) {
+            Toast.makeText(this, getString(R.string.pick_screen_need_a11y), Toast.LENGTH_LONG).show()
+            return
+        }
+        dismissPanel()
+        handle?.visibility = View.GONE
+        val anchor = handle ?: return
+        anchor.postDelayed({
+            val boxes = OmniAccessibilityService.captureScreenTextBoxes()
+            if (boxes.isEmpty()) {
+                handle?.visibility = View.VISIBLE
+                Toast.makeText(this, getString(R.string.pick_screen_empty), Toast.LENGTH_SHORT).show()
+                showPanel("")
+                return@postDelayed
+            }
+            val view = ScreenTextSelectorView(
+                context = ContextThemeWrapper(this, R.style.Theme_OmniAssist),
+                boxes = boxes,
+                onSelected = { selected ->
+                    dismissSelector()
+                    showPanel(selected)
+                },
+                onCancelled = {
+                    dismissSelector()
+                    showPanel("")
+                },
+            )
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+            runCatching { wm.addView(view, lp) }
+                .onSuccess { selectorView = view }
+                .onFailure {
+                    Log.e(TAG, "selector addView failed", it)
+                    handle?.visibility = View.VISIBLE
+                    showPanel("")
+                }
+        }, 150L)
+    }
+
+    private fun dismissSelector() {
+        selectorView?.let { runCatching { wm.removeView(it) } }
+        selectorView = null
+        handle?.visibility = View.VISIBLE
+    }
+
     private fun dismissPanel() {
+        requestSeq++
         panelRoot?.let { runCatching { wm.removeView(it) } }
         panelRoot = null
         panelCard = null
@@ -613,10 +697,12 @@ class EdgeHandleService : Service() {
         panelExpanded = false
         selectedGender = null
         panelOutgoingMode = false
+        panelExplicitTargetLang = null
         pendingSourceTextForContext = null
     }
 
     override fun onDestroy() {
+        dismissSelector()
         dismissPanel()
         handle?.let { v -> runCatching { wm.removeView(v) } }
         handle = null

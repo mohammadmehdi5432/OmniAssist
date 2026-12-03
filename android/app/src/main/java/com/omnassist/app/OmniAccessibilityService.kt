@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -18,12 +19,18 @@ import com.omnassist.app.util.ChatPlaceholders
 
 class OmniAccessibilityService : AccessibilityService() {
 
+    data class ScreenTextBox(val rect: Rect, val text: String)
+
     companion object {
         @Volatile
         private var instance: OmniAccessibilityService? = null
 
         fun captureEditableTextOrSelection(): String {
             return instance?.captureInputOrSelection().orEmpty()
+        }
+
+        fun captureScreenTextBoxes(): List<ScreenTextBox> {
+            return instance?.captureTextBoxesInternal().orEmpty()
         }
 
         fun replaceInFocusedInput(context: Context, text: String): Boolean {
@@ -138,6 +145,84 @@ class OmniAccessibilityService : AccessibilityService() {
 
             // Some IMEs need a second paste attempt after focus settles.
             return node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        }
+    }
+
+    private fun captureTextBoxesInternal(): List<ScreenTextBox> {
+        val myPkg = packageName
+        val rawBoxes = mutableListOf<ScreenTextBox>()
+
+        windows?.forEach { window ->
+            if (window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return@forEach
+            val root = window.root ?: return@forEach
+            try {
+                if (root.packageName?.toString() == myPkg) return@forEach
+                collectTextBoxes(root, rawBoxes)
+            } finally {
+                root.recycle()
+            }
+        }
+
+        if (rawBoxes.isEmpty()) {
+            val root = rootInActiveWindow
+            if (root != null) {
+                try {
+                    if (root.packageName?.toString() != myPkg) {
+                        collectTextBoxes(root, rawBoxes)
+                    }
+                } finally {
+                    root.recycle()
+                }
+            }
+        }
+
+        if (rawBoxes.isEmpty()) return emptyList()
+
+        // Prefer smaller (more specific) nodes when a container repeats the exact same text.
+        val sortedByArea = rawBoxes.sortedBy { it.rect.width().toLong() * it.rect.height().toLong() }
+        val deduped = mutableListOf<ScreenTextBox>()
+        for (box in sortedByArea) {
+            val duplicate = deduped.any { existing ->
+                existing.text == box.text &&
+                    (existing.rect == box.rect || box.rect.contains(existing.rect))
+            }
+            if (!duplicate) deduped.add(box)
+        }
+        return deduped.sortedWith(compareBy({ it.rect.top }, { it.rect.left }))
+    }
+
+    private fun collectTextBoxes(node: AccessibilityNodeInfo, out: MutableList<ScreenTextBox>) {
+        if (!node.isVisibleToUser) return
+
+        val beforeCount = out.size
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            try {
+                collectTextBoxes(child, out)
+            } finally {
+                child.recycle()
+            }
+        }
+        val childrenAddedText = out.size > beforeCount
+
+        val rawText = node.text?.toString()?.trim().orEmpty()
+        val candidate = when {
+            rawText.isNotBlank() -> rawText
+            !childrenAddedText -> node.contentDescription?.toString()?.trim().orEmpty()
+            else -> ""
+        }
+
+        if (candidate.isNotBlank()) {
+            val isHint = Build.VERSION.SDK_INT >= 26 &&
+                candidate.equals(node.hintText?.toString()?.trim().orEmpty(), ignoreCase = true)
+            val cleaned = if (isHint) "" else ChatPlaceholders.realTextOrEmpty(candidate)
+            if (cleaned.isNotBlank()) {
+                val rect = Rect()
+                node.getBoundsInScreen(rect)
+                if (rect.width() >= 12 && rect.height() >= 12 && rect.right > 0 && rect.bottom > 0) {
+                    out.add(ScreenTextBox(rect, cleaned))
+                }
+            }
         }
     }
 

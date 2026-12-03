@@ -109,6 +109,11 @@
     <string name="err_provider">درخواست جمینای شکست خورد. دوباره بزن.</string>
     <string name="err_question_required">اول سوالت را بنویس.</string>
     <string name="pick_reply_lang">زبان پاسخ</string>
+    <string name="pick_screen">انتخاب متن</string>
+    <string name="pick_screen_hint">روی متن بزن یا بکش تا ترجمه شود</string>
+    <string name="pick_screen_need_a11y">برای انتخاب متن از صفحه، دسترسی‌پذیری (Accessibility) را در تنظیمات اپ فعال کن.</string>
+    <string name="pick_screen_empty">متنی روی صفحه پیدا نشد.</string>
+    <string name="cancel">لغو</string>
 </resources>
 
 

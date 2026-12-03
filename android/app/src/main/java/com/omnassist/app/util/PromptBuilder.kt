@@ -45,8 +45,8 @@ object PromptBuilder {
                 if (feminine) "Treat as female (دختر / خانم where natural)."
                 else "Treat as male (پسر / آقا where natural)."
             else ->
-                if (feminine) "Keep she/her/hers."
-                else "Keep he/him/his."
+                if (feminine) "Use she/her/hers (not he/him/his) for the third-person referent."
+                else "Use he/him/his (not she/her/hers) for the third-person referent."
         }
         return "HARD GENDER RULE — referent is $label. $detail Do not change the output language because of gender."
     }

@@ -110,6 +110,11 @@
     <string name="err_provider">Gemini request failed. Try again.</string>
     <string name="err_question_required">Write a question first.</string>
     <string name="pick_reply_lang">Reply language</string>
+    <string name="pick_screen">Pick text</string>
+    <string name="pick_screen_hint">Tap or drag over text to translate</string>
+    <string name="pick_screen_need_a11y">Enable Accessibility service in app settings to pick text from screen.</string>
+    <string name="pick_screen_empty">No readable text found on screen.</string>
+    <string name="cancel">Cancel</string>
 </resources>
 
 
