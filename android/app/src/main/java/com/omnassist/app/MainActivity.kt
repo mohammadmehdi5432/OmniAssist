@@ -62,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,7 +89,9 @@ import com.omnassist.app.data.languageLabelRes
 import com.omnassist.app.data.toneLabelRes
 import com.omnassist.app.overlay.EdgeHandleService
 import com.omnassist.app.ui.theme.OmniAssistTheme
+import com.omnassist.app.util.OfflineTranslator
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -112,6 +115,11 @@ class MainActivity : AppCompatActivity() {
                 var showKeys by remember { mutableStateOf(false) }
                 var setupOpen by remember { mutableStateOf(false) }
                 var useProxy by remember { mutableStateOf(initial.useProxy) }
+                var offlineMode by remember { mutableStateOf(initial.offlineMode) }
+                var offlineFallback by remember { mutableStateOf(initial.offlineFallback) }
+                var offlineStatus by remember { mutableStateOf<String?>(null) }
+                var offlineDownloading by remember { mutableStateOf(false) }
+                val uiScope = rememberCoroutineScope()
                 val keys = remember {
                     mutableStateListOf<String>().also { list ->
                         if (initial.apiKeys.isEmpty()) list.add("") else list.addAll(initial.apiKeys)
@@ -130,6 +138,8 @@ class MainActivity : AppCompatActivity() {
                     nextLocale: AppLocale = uiLocale,
                     nextKeys: List<String> = keys.toList(),
                     nextUseProxy: Boolean = useProxy,
+                    nextOfflineMode: Boolean = offlineMode,
+                    nextOfflineFallback: Boolean = offlineFallback,
                 ) {
                     val cur = store.read()
                     store.save(
@@ -141,6 +151,8 @@ class MainActivity : AppCompatActivity() {
                             tone = nextTone,
                             uiLocale = nextLocale,
                             useProxy = nextUseProxy,
+                            offlineMode = nextOfflineMode,
+                            offlineFallback = nextOfflineFallback,
                         ),
                     )
                 }
@@ -224,6 +236,85 @@ class MainActivity : AppCompatActivity() {
                                             useProxy = it
                                             persist(nextUseProxy = it)
                                         },
+                                    )
+                                }
+                            }
+
+                            SectionCard(
+                                title = stringResource(R.string.section_offline),
+                                subtitle = stringResource(R.string.offline_hint),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(stringResource(R.string.offline_mode))
+                                    Switch(
+                                        checked = offlineMode,
+                                        onCheckedChange = {
+                                            offlineMode = it
+                                            persist(nextOfflineMode = it)
+                                        },
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(stringResource(R.string.offline_fallback))
+                                    Switch(
+                                        checked = offlineFallback,
+                                        onCheckedChange = {
+                                            offlineFallback = it
+                                            persist(nextOfflineFallback = it)
+                                        },
+                                    )
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                OutlinedButton(
+                                    onClick = {
+                                        if (offlineDownloading) return@OutlinedButton
+                                        offlineDownloading = true
+                                        offlineStatus = getString(R.string.offline_downloading)
+                                        uiScope.launch {
+                                            val toDownload = buildList {
+                                                add(targetLang)
+                                                if (sourceLang != "auto") add(sourceLang)
+                                                add(initial.replyTargetLang)
+                                                add("Persian")
+                                                add("English")
+                                            }.distinct()
+                                            var allOk = true
+                                            for (lang in toDownload) {
+                                                if (OfflineTranslator.mlKitCode(lang) == null) continue
+                                                val r = OfflineTranslator.downloadModel(lang)
+                                                if (r.isFailure) allOk = false
+                                            }
+                                            offlineDownloading = false
+                                            offlineStatus = getString(
+                                                if (allOk) R.string.offline_ready
+                                                else R.string.offline_download_failed,
+                                            )
+                                        }
+                                    },
+                                    enabled = !offlineDownloading,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                ) {
+                                    Text(
+                                        if (offlineDownloading) stringResource(R.string.offline_downloading)
+                                        else stringResource(R.string.offline_download),
+                                    )
+                                }
+                                offlineStatus?.let { msg ->
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = msg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }

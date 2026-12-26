@@ -39,7 +39,7 @@
     <string name="tone_friendly">Friendly</string>
     <string name="tone_formal">Formal</string>
     <string name="tone_flirty">Flirty</string>
-    <string name="tone_neutral">Neutral</string>
+    <string name="tone_neutral">Smart (auto mirror)</string>
     <string name="how_title">Use from any app</string>
     <string name="how_1">Select text in Telegram / WeChat / Notes.</string>
     <string name="how_2">Tap OmniAssist in the toolbar (or open ⋯).</string>
@@ -115,6 +115,25 @@
     <string name="pick_screen_need_a11y">Enable Accessibility service in app settings to pick text from screen.</string>
     <string name="pick_screen_empty">No readable text found on screen.</string>
     <string name="cancel">Cancel</string>
+    <string name="copy_input">Copy input</string>
+    <string name="paste_input">Paste</string>
+    <string name="speak">Listen</string>
+    <string name="stop_speak">Stop</string>
+    <string name="tts_unavailable">Text-to-speech is not available on this device.</string>
+    <string name="tts_lang_missing">Voice pack for %1$s is not installed on this device.</string>
+    <string name="section_offline">Offline translation</string>
+    <string name="offline_hint">Translate directly on your phone without internet using ML Kit. Download your language pack once.</string>
+    <string name="offline_mode">Use offline mode</string>
+    <string name="offline_fallback">Auto-fallback offline on error</string>
+    <string name="offline_download">Download language packs</string>
+    <string name="offline_downloading">Downloading…</string>
+    <string name="offline_ready">Offline packs ready</string>
+    <string name="offline_download_failed">Download failed. Check internet and retry.</string>
+    <string name="offline_chip">Offline</string>
+    <string name="offline_chip_on">Offline ✓</string>
+    <string name="offline_badge">Offline</string>
+    <string name="offline_model_missing">Offline pack not downloaded yet. Open app settings to download it.</string>
+    <string name="offline_unsupported">This language is not supported offline.</string>
 </resources>
 
 

@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -41,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +64,8 @@ import com.omnassist.app.network.AssistAction
 import com.omnassist.app.network.AssistApi
 import com.omnassist.app.network.AssistResult
 import com.omnassist.app.util.MarkdownLite
+import com.omnassist.app.util.OfflineTranslator
+import com.omnassist.app.util.TtsHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -133,6 +138,16 @@ private fun AssistPanelContent(
     var autoRan by remember { mutableStateOf(false) }
     var copiedFlash by remember { mutableStateOf(false) }
     var resultExpanded by remember { mutableStateOf(false) }
+    var isSpeaking by remember { mutableStateOf(false) }
+    var resultIsOffline by remember { mutableStateOf(false) }
+    var inputCopiedFlash by remember { mutableStateOf(false) }
+
+    val tts = remember(context) {
+        TtsHelper(context) { speaking -> isSpeaking = speaking }
+    }
+    DisposableEffect(tts) {
+        onDispose { tts.release() }
+    }
 
     fun setExpanded(value: Boolean) {
         resultExpanded = value
@@ -143,6 +158,13 @@ private fun AssistPanelContent(
         if (copiedFlash) {
             delay(1400)
             copiedFlash = false
+        }
+    }
+
+    LaunchedEffect(inputCopiedFlash) {
+        if (inputCopiedFlash) {
+            delay(1200)
+            inputCopiedFlash = false
         }
     }
 
@@ -166,9 +188,53 @@ private fun AssistPanelContent(
             error = context.getString(R.string.err_no_input)
             return
         }
+        tts.stop()
         scope.launch {
             loading = true
             error = null
+            resultIsOffline = false
+
+            if (action == AssistAction.TRANSLATE && settings.offlineMode) {
+                when (
+                    val off = OfflineTranslator.translate(
+                        text = inputText,
+                        sourceLang = settings.sourceLang,
+                        targetLang = settings.targetLang,
+                        allowDownload = true,
+                    )
+                ) {
+                    is OfflineTranslator.Outcome.Ok -> {
+                        result = off.text
+                        resultIsOffline = true
+                    }
+                    is OfflineTranslator.Outcome.Err -> {
+                        result = ""
+                        error = when (off.reason) {
+                            "UNSUPPORTED" -> context.getString(R.string.offline_unsupported)
+                            "MODEL_MISSING" -> context.getString(R.string.offline_model_missing)
+                            else -> context.getString(R.string.offline_download_failed)
+                        }
+                    }
+                }
+                loading = false
+                return@launch
+            }
+
+            if (settings.apiKeys.isEmpty() && action == AssistAction.TRANSLATE && settings.offlineFallback) {
+                val off = OfflineTranslator.translate(
+                    text = inputText,
+                    sourceLang = settings.sourceLang,
+                    targetLang = settings.targetLang,
+                    allowDownload = false,
+                )
+                if (off is OfflineTranslator.Outcome.Ok) {
+                    result = off.text
+                    resultIsOffline = true
+                    loading = false
+                    return@launch
+                }
+            }
+
             when (
                 val res = api.assist(
                     settings = settings,
@@ -183,6 +249,23 @@ private fun AssistPanelContent(
                     if (action == AssistAction.EXPLAIN) setExpanded(true)
                 }
                 is AssistResult.Err -> {
+                    val canFallback = action == AssistAction.TRANSLATE &&
+                        settings.offlineFallback &&
+                        res.code in setOf("ERR_NETWORK", "ERR_TIMEOUT", "ERR_QUOTA", "ERR_SERVER")
+                    if (canFallback) {
+                        val off = OfflineTranslator.translate(
+                            text = inputText,
+                            sourceLang = settings.sourceLang,
+                            targetLang = settings.targetLang,
+                            allowDownload = false,
+                        )
+                        if (off is OfflineTranslator.Outcome.Ok) {
+                            result = off.text
+                            resultIsOffline = true
+                            loading = false
+                            return@launch
+                        }
+                    }
                     result = ""
                     error = mapError(res.code)
                 }
@@ -192,10 +275,12 @@ private fun AssistPanelContent(
     }
 
     LaunchedEffect(Unit) {
-        if (!autoRan && settings.apiKeys.isNotEmpty() && selectedText.isNotBlank()) {
+        if (!autoRan && selectedText.isNotBlank() &&
+            (settings.apiKeys.isNotEmpty() || settings.offlineMode || settings.offlineFallback)
+        ) {
             autoRan = true
             run(AssistAction.TRANSLATE)
-        } else if (settings.apiKeys.isEmpty()) {
+        } else if (settings.apiKeys.isEmpty() && !settings.offlineMode) {
             error = context.getString(R.string.err_no_keys)
         }
     }
@@ -256,19 +341,35 @@ private fun AssistPanelContent(
                 label = { Text(stringResource(R.string.input_text_label)) },
                 trailingIcon = {
                     if (inputText.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                inputText = ""
-                                onTextChanged("")
-                                result = ""
-                                error = null
-                                setExpanded(false)
-                            },
-                        ) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = stringResource(R.string.clear_input),
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = {
+                                    copyText(context, inputText)
+                                    inputCopiedFlash = true
+                                },
+                            ) {
+                                Icon(
+                                    if (inputCopiedFlash) Icons.Default.Check else Icons.Default.ContentCopy,
+                                    contentDescription = stringResource(R.string.copy_input),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    tts.stop()
+                                    inputText = ""
+                                    onTextChanged("")
+                                    result = ""
+                                    resultIsOffline = false
+                                    error = null
+                                    setExpanded(false)
+                                },
+                            ) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.clear_input),
+                                )
+                            }
                         }
                     }
                 },
@@ -344,6 +445,46 @@ private fun AssistPanelContent(
                 )
             }
             result.isNotBlank() -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    if (resultIsOffline) {
+                        Text(
+                            text = stringResource(R.string.offline_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    } else {
+                        Spacer(Modifier.width(1.dp))
+                    }
+                    IconButton(
+                        onClick = {
+                            val spokenLang = if (tab == AssistAction.EXPLAIN) {
+                                settings.explainLang
+                            } else {
+                                settings.targetLang
+                            }
+                            tts.toggle(result, spokenLang)
+                        },
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            if (isSpeaking) Icons.Default.Stop else Icons.Default.VolumeUp,
+                            contentDescription = stringResource(
+                                if (isSpeaking) R.string.stop_speak else R.string.speak,
+                            ),
+                            tint = if (isSpeaking) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
                 Text(
                     text = if (tab == AssistAction.EXPLAIN) {
                         MarkdownLite.toAnnotated(result)

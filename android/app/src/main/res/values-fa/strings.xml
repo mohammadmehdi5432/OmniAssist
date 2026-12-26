@@ -38,7 +38,7 @@
     <string name="tone_friendly">دوستانه</string>
     <string name="tone_formal">رسمی</string>
     <string name="tone_flirty">شوخ / فلرت</string>
-    <string name="tone_neutral">خنثی</string>
+    <string name="tone_neutral">هوشمند (هم‌لحن)</string>
     <string name="how_title">استفاده در هر اپ</string>
     <string name="how_1">متن را در تلگرام / وی‌چت / Notes انتخاب کن.</string>
     <string name="how_2">در نوار متن OmniAssist را بزن (یا ⋯).</string>
@@ -114,6 +114,25 @@
     <string name="pick_screen_need_a11y">برای انتخاب متن از صفحه، دسترسی‌پذیری (Accessibility) را در تنظیمات اپ فعال کن.</string>
     <string name="pick_screen_empty">متنی روی صفحه پیدا نشد.</string>
     <string name="cancel">لغو</string>
+    <string name="copy_input">کپی متن ورودی</string>
+    <string name="paste_input">پیست</string>
+    <string name="speak">پخش تلفظ</string>
+    <string name="stop_speak">توقف پخش</string>
+    <string name="tts_unavailable">قابلیت خواندن متن (TTS) روی این گوشی در دسترس نیست.</string>
+    <string name="tts_lang_missing">بسته صوتی زبان %1$s روی گوشی نصب نیست.</string>
+    <string name="section_offline">ترجمه آفلاین</string>
+    <string name="offline_hint">ترجمه مستقیم روی گوشی بدون اینترنت با ML Kit. یک‌بار پک زبان را دانلود کن.</string>
+    <string name="offline_mode">همیشه حالت آفلاین</string>
+    <string name="offline_fallback">جایگزینی خودکار آفلاین هنگام خطا</string>
+    <string name="offline_download">دانلود پک زبان‌های فعلی</string>
+    <string name="offline_downloading">در حال دانلود…</string>
+    <string name="offline_ready">پک آفلاین آماده است</string>
+    <string name="offline_download_failed">دانلود ناموفق بود. اینترنت را چک کن.</string>
+    <string name="offline_chip">آفلاین</string>
+    <string name="offline_chip_on">آفلاین ✓</string>
+    <string name="offline_badge">آفلاین</string>
+    <string name="offline_model_missing">پک آفلاین هنوز دانلود نشده. از تنظیمات اپ دانلودش کن.</string>
+    <string name="offline_unsupported">این زبان در حالت آفلاین پشتیبانی نمی‌شود.</string>
 </resources>
 
 

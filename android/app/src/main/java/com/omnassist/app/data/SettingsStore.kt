@@ -26,6 +26,10 @@ data class AssistSettings(
     val edgeEnabled: Boolean,
     /** true = HTTPS proxy; false = call Gemini API directly from the phone. */
     val useProxy: Boolean = true,
+    /** true = always translate on-device with ML Kit offline models. */
+    val offlineMode: Boolean = false,
+    /** true = fall back to downloaded offline model if online translation fails. */
+    val offlineFallback: Boolean = true,
     /** Language for the modal "→ Lang" outgoing button. */
     val replyTargetLang: String = "English",
     val lastContextOriginal: String = "",
@@ -59,6 +63,8 @@ class SettingsStore(context: Context) {
             uiLocale = ui,
             edgeEnabled = prefs.getBoolean(KEY_EDGE_ENABLED, false),
             useProxy = prefs.getBoolean(KEY_USE_PROXY, true),
+            offlineMode = prefs.getBoolean(KEY_OFFLINE_MODE, false),
+            offlineFallback = prefs.getBoolean(KEY_OFFLINE_FALLBACK, true),
             replyTargetLang = prefs.getString(KEY_REPLY_TARGET, "English") ?: "English",
             lastContextOriginal = prefs.getString(KEY_CTX_ORIG, "") ?: "",
             lastContextTranslation = prefs.getString(KEY_CTX_TRANS, "") ?: "",
@@ -78,6 +84,8 @@ class SettingsStore(context: Context) {
             .putString(KEY_UI_LOCALE, settings.uiLocale.tag)
             .putBoolean(KEY_EDGE_ENABLED, settings.edgeEnabled)
             .putBoolean(KEY_USE_PROXY, settings.useProxy)
+            .putBoolean(KEY_OFFLINE_MODE, settings.offlineMode)
+            .putBoolean(KEY_OFFLINE_FALLBACK, settings.offlineFallback)
             .putString(KEY_REPLY_TARGET, settings.replyTargetLang.trim())
             .putString(KEY_CTX_ORIG, settings.lastContextOriginal)
             .putString(KEY_CTX_TRANS, settings.lastContextTranslation)
@@ -91,6 +99,14 @@ class SettingsStore(context: Context) {
 
     fun setUseProxy(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_USE_PROXY, enabled).commit()
+    }
+
+    fun setOfflineMode(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_OFFLINE_MODE, enabled).commit()
+    }
+
+    fun setOfflineFallback(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_OFFLINE_FALLBACK, enabled).commit()
     }
 
     fun setReplyTargetLang(lang: String) {
@@ -110,7 +126,7 @@ class SettingsStore(context: Context) {
 
     companion object {
         const val PROXY_URL = "https://omnilingo.torobpulse.ir"
-        const val GEMINI_DIRECT_MODEL = "gemini-2.5-flash-lite"
+        const val GEMINI_DIRECT_MODEL = "gemini-3.5-flash-lite"
 
         private const val PREFS = "omnassist_settings"
         private const val KEY_SERVER = "server_url"
@@ -123,6 +139,8 @@ class SettingsStore(context: Context) {
         private const val KEY_UI_LOCALE = "ui_locale"
         private const val KEY_EDGE_ENABLED = "edge_enabled"
         private const val KEY_USE_PROXY = "use_proxy"
+        private const val KEY_OFFLINE_MODE = "offline_mode"
+        private const val KEY_OFFLINE_FALLBACK = "offline_fallback"
         private const val KEY_REPLY_TARGET = "reply_target_lang"
         private const val KEY_CTX_ORIG = "ctx_original"
         private const val KEY_CTX_TRANS = "ctx_translation"

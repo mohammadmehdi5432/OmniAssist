@@ -59,8 +59,12 @@ def _extract_key(
 
 
 @app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok", "model": settings.gemini_model}
+async def health() -> dict[str, object]:
+    return {
+        "status": "ok",
+        "model": settings.gemini_model,
+        "fallback_models": settings.fallback_model_list,
+    }
 
 
 @app.post("/v1/assist", response_model=AssistResponse)

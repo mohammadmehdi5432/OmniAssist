@@ -38,7 +38,7 @@
     <string name="tone_friendly">友好</string>
     <string name="tone_formal">正式</string>
     <string name="tone_flirty">俏皮</string>
-    <string name="tone_neutral">中性</string>
+    <string name="tone_neutral">智能（跟随语气）</string>
     <string name="how_title">在任何应用中使用</string>
     <string name="how_1">在 Telegram / 微信 / 备忘录中选中文字。</string>
     <string name="how_2">在工具栏点 OmniAssist（或打开 ⋯）。</string>
@@ -99,6 +99,25 @@
     <string name="pick_screen_need_a11y">请在应用设置中开启无障碍服务以从屏幕选词。</string>
     <string name="pick_screen_empty">屏幕上未找到可读文字。</string>
     <string name="cancel">取消</string>
+    <string name="copy_input">复制输入</string>
+    <string name="paste_input">粘贴</string>
+    <string name="speak">朗读</string>
+    <string name="stop_speak">停止</string>
+    <string name="tts_unavailable">此设备不支持语音朗读 (TTS)。</string>
+    <string name="tts_lang_missing">此设备未安装 %1$s 语音包。</string>
+    <string name="section_offline">离线翻译</string>
+    <string name="offline_hint">使用 ML Kit 在手机端离线翻译，无需联网。下载一次语言包即可。</string>
+    <string name="offline_mode">始终使用离线模式</string>
+    <string name="offline_fallback">出错时自动切换离线翻译</string>
+    <string name="offline_download">下载当前语言包</string>
+    <string name="offline_downloading">下载中…</string>
+    <string name="offline_ready">离线语言包已就绪</string>
+    <string name="offline_download_failed">下载失败，请检查网络。</string>
+    <string name="offline_chip">离线</string>
+    <string name="offline_chip_on">离线 ✓</string>
+    <string name="offline_badge">离线</string>
+    <string name="offline_model_missing">尚未下载离线语言包，请在应用设置中下载。</string>
+    <string name="offline_unsupported">离线模式暂不支持该语言。</string>
 
 </resources>
 

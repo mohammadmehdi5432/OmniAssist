@@ -48,6 +48,8 @@ import com.omnassist.app.network.AssistResult
 import com.omnassist.app.util.ChatPlaceholders
 import com.omnassist.app.util.LanguageHeuristics
 import com.omnassist.app.util.MarkdownLite
+import com.omnassist.app.util.OfflineTranslator
+import com.omnassist.app.util.TtsHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -67,6 +69,10 @@ class EdgeHandleService : Service() {
     private var panelInput: EditText? = null
     private var panelResult: TextView? = null
     private var panelResultScroll: ScrollView? = null
+    private var panelResultBar: View? = null
+    private var panelResultBadge: TextView? = null
+    private var btnSpeakResult: ImageButton? = null
+    private var btnOfflineToggle: Button? = null
     private var panelProgress: ProgressBar? = null
     private var btnExpand: ImageButton? = null
     private var btnReply: Button? = null
@@ -75,6 +81,8 @@ class EdgeHandleService : Service() {
     private var btnGenderM: Button? = null
     private var btnGenderF: Button? = null
     private var selectorView: ScreenTextSelectorView? = null
+    private var tts: TtsHelper? = null
+    private var lastResultTargetLang: String = "English"
     private var autoTranslateStarted = false
     private var panelExpanded = false
     /** null | masculine | feminine */
@@ -195,6 +203,10 @@ class EdgeHandleService : Service() {
         val input = root.findViewById<EditText>(R.id.overlay_input)
         val result = root.findViewById<TextView>(R.id.overlay_result)
         val resultScroll = root.findViewById<ScrollView>(R.id.overlay_result_scroll)
+        val resultBar = root.findViewById<View>(R.id.overlay_result_bar)
+        val resultBadge = root.findViewById<TextView>(R.id.overlay_result_badge)
+        val speakBtn = root.findViewById<ImageButton>(R.id.btn_speak_result)
+        val offlineToggleBtn = root.findViewById<Button>(R.id.btn_offline_toggle)
         val progress = root.findViewById<ProgressBar>(R.id.overlay_progress)
         val btnTranslate = root.findViewById<Button>(R.id.btn_translate)
         val btnExplain = root.findViewById<Button>(R.id.btn_explain)
@@ -206,6 +218,8 @@ class EdgeHandleService : Service() {
         val btnPickScreen = root.findViewById<Button>(R.id.btn_pick_screen)
         val expandBtn = root.findViewById<ImageButton>(R.id.btn_expand)
         val btnClearInput = root.findViewById<ImageButton>(R.id.btn_clear_input)
+        val btnCopyInput = root.findViewById<ImageButton>(R.id.btn_copy_input)
+        val btnPasteInput = root.findViewById<ImageButton>(R.id.btn_paste_input)
         val genderRowView = root.findViewById<View>(R.id.overlay_gender_row)
         val genderM = root.findViewById<Button>(R.id.btn_gender_m)
         val genderF = root.findViewById<Button>(R.id.btn_gender_f)
@@ -217,8 +231,10 @@ class EdgeHandleService : Service() {
         panelOutgoingMode = false
         panelExplicitTargetLang = null
         fun syncClearVisibility() {
-            btnClearInput.visibility =
-                if (input.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+            val empty = input.text.isNullOrEmpty()
+            btnClearInput.visibility = if (empty) View.GONE else View.VISIBLE
+            btnCopyInput.visibility = if (empty) View.GONE else View.VISIBLE
+            btnPasteInput.visibility = if (empty) View.VISIBLE else View.GONE
         }
         fun syncGenderRow(preferInfer: Boolean = false) {
             val text = input.text?.toString().orEmpty()
@@ -240,9 +256,27 @@ class EdgeHandleService : Service() {
                 syncGenderRow(preferInfer = false)
             }
         })
+        btnCopyInput.setOnClickListener {
+            val txt = input.text?.toString().orEmpty()
+            if (txt.isNotBlank()) {
+                copyText(txt)
+                Toast.makeText(this, getString(R.string.copied), Toast.LENGTH_SHORT).show()
+            }
+        }
+        btnPasteInput.setOnClickListener {
+            val clip = clipboardText(this)
+            if (clip.isNotBlank()) {
+                input.setText(clip)
+                input.setSelection(clip.length)
+                syncGenderRow(preferInfer = true)
+            }
+        }
         btnClearInput.setOnClickListener {
+            tts?.stop()
             input.setText("")
             panelResult?.text = ""
+            panelResultBar?.visibility = View.GONE
+            panelResultBadge?.visibility = View.GONE
             autoTranslateStarted = false
             selectedGender = null
             panelOutgoingMode = false
@@ -298,6 +332,10 @@ class EdgeHandleService : Service() {
         panelInput = input
         panelResult = result
         panelResultScroll = resultScroll
+        panelResultBar = resultBar
+        panelResultBadge = resultBadge
+        btnSpeakResult = speakBtn
+        btnOfflineToggle = offlineToggleBtn
         panelProgress = progress
         btnExpand = expandBtn
         this.btnReply = btnReply
@@ -305,6 +343,38 @@ class EdgeHandleService : Service() {
         genderRow = genderRowView
         btnGenderM = genderM
         btnGenderF = genderF
+
+        if (tts == null) {
+            tts = TtsHelper(this) { speaking ->
+                btnSpeakResult?.setImageResource(
+                    if (speaking) R.drawable.ic_stop else R.drawable.ic_volume_up,
+                )
+                btnSpeakResult?.contentDescription = getString(
+                    if (speaking) R.string.stop_speak else R.string.speak,
+                )
+            }
+        }
+        speakBtn.setOnClickListener {
+            val out = panelResult?.text?.toString().orEmpty()
+            if (out.isNotBlank()) {
+                tts?.toggle(out, lastResultTargetLang)
+            }
+        }
+        refreshOfflineChip()
+        offlineToggleBtn.setOnClickListener {
+            val next = !store.read().offlineMode
+            store.setOfflineMode(next)
+            refreshOfflineChip()
+            val cur = input.text?.toString().orEmpty()
+            if (cur.isNotBlank()) {
+                val explicit = panelExplicitTargetLang
+                if (explicit != null) {
+                    runReplyTranslate(cur, explicit)
+                } else {
+                    runTranslate(cur, outgoing = panelOutgoingMode)
+                }
+            }
+        }
 
         syncClearVisibility()
         syncGenderRow(preferInfer = true)
@@ -377,6 +447,16 @@ class EdgeHandleService : Service() {
         btnReply?.text = getString(R.string.reply_to, shortLangLabel(lang))
     }
 
+    private fun refreshOfflineChip() {
+        val btn = btnOfflineToggle ?: return
+        val on = store.read().offlineMode
+        btn.setBackgroundResource(
+            if (on) R.drawable.bg_overlay_chip_selected else R.drawable.bg_overlay_chip,
+        )
+        btn.setTextColor(if (on) 0xFF1E3A8A.toInt() else 0xFF1D4ED8.toInt())
+        btn.text = getString(if (on) R.string.offline_chip_on else R.string.offline_chip)
+    }
+
     private fun runReplyTranslate(text: String, lang: String) {
         panelOutgoingMode = true
         panelExplicitTargetLang = lang
@@ -424,7 +504,7 @@ class EdgeHandleService : Service() {
         val text = panelInput?.text?.toString()?.trim().orEmpty()
         if (text.isBlank()) return
         val settings = store.read()
-        if (settings.apiKeys.isEmpty()) {
+        if (settings.apiKeys.isEmpty() && !settings.offlineMode && !settings.offlineFallback) {
             setResultPlain(getString(R.string.err_no_keys))
             return
         }
@@ -499,17 +579,27 @@ class EdgeHandleService : Service() {
         else -> if (code.startsWith("ERR_")) getString(R.string.err_provider) else code
     }
 
-    private fun setResultPlain(text: String) {
+    private fun setResultPlain(text: String, isOffline: Boolean = false) {
         panelResult?.text = text
+        panelResultBadge?.visibility = if (isOffline && text.isNotBlank()) View.VISIBLE else View.GONE
+        panelResultBar?.visibility = if (text.isNotBlank()) View.VISIBLE else View.GONE
     }
 
-    private fun setResultContent(text: String, markdown: Boolean) {
+    private fun setResultContent(
+        text: String,
+        markdown: Boolean,
+        targetLang: String,
+        isOffline: Boolean = false,
+    ) {
         val tv = panelResult ?: return
+        lastResultTargetLang = targetLang
         if (markdown) {
             tv.text = MarkdownLite.toSpanned(text)
         } else {
             tv.text = text
         }
+        panelResultBadge?.visibility = if (isOffline && text.isNotBlank()) View.VISIBLE else View.GONE
+        panelResultBar?.visibility = if (text.isNotBlank()) View.VISIBLE else View.GONE
         panelResultScroll?.post { panelResultScroll?.scrollTo(0, 0) }
     }
 
@@ -528,11 +618,8 @@ class EdgeHandleService : Service() {
             return
         }
         val base = store.read()
-        if (base.apiKeys.isEmpty()) {
-            setResultPlain(getString(R.string.err_no_keys))
-            return
-        }
         val settings = settingsOverride?.invoke(base) ?: base
+        val spokenLang = if (action == AssistAction.EXPLAIN) settings.explainLang else settings.targetLang
         val contextText = if (useContext && base.lastContextOriginal.isNotBlank()) {
             buildString {
                 append("Incoming message:\n")
@@ -548,9 +635,58 @@ class EdgeHandleService : Service() {
         val gender = selectedGender
         pendingSourceTextForContext = t
         val mySeq = ++requestSeq
+        tts?.stop()
         panelProgress?.visibility = View.VISIBLE
         setResultPlain("")
         scope.launch {
+            suspend fun tryOffline(allowDownload: Boolean): OfflineTranslator.Outcome =
+                OfflineTranslator.translate(
+                    text = t,
+                    sourceLang = settings.sourceLang,
+                    targetLang = settings.targetLang,
+                    allowDownload = allowDownload,
+                )
+
+            if (action == AssistAction.TRANSLATE && base.offlineMode) {
+                val off = tryOffline(allowDownload = true)
+                if (mySeq != requestSeq || panelRoot == null) return@launch
+                when (off) {
+                    is OfflineTranslator.Outcome.Ok -> {
+                        setResultContent(off.text, false, spokenLang, isOffline = true)
+                        if (rememberAsIncoming) {
+                            store.rememberTranslationContext(t, off.text)
+                            store.rememberAutoTranslateFingerprint(LanguageHeuristics.fingerprint(t))
+                        }
+                    }
+                    is OfflineTranslator.Outcome.Err -> {
+                        val msg = when (off.reason) {
+                            "UNSUPPORTED" -> getString(R.string.offline_unsupported)
+                            "MODEL_MISSING" -> getString(R.string.offline_model_missing)
+                            else -> getString(R.string.offline_download_failed)
+                        }
+                        setResultPlain(msg)
+                    }
+                }
+                panelProgress?.visibility = View.GONE
+                return@launch
+            }
+
+            if (base.apiKeys.isEmpty()) {
+                if (action == AssistAction.TRANSLATE && base.offlineFallback) {
+                    val off = tryOffline(allowDownload = false)
+                    if (mySeq != requestSeq || panelRoot == null) return@launch
+                    if (off is OfflineTranslator.Outcome.Ok) {
+                        setResultContent(off.text, false, spokenLang, isOffline = true)
+                        panelProgress?.visibility = View.GONE
+                        return@launch
+                    }
+                }
+                if (mySeq != requestSeq || panelRoot == null) return@launch
+                setResultPlain(getString(R.string.err_no_keys))
+                panelProgress?.visibility = View.GONE
+                return@launch
+            }
+
             val res = api.assist(
                 settings = settings,
                 action = action,
@@ -562,7 +698,7 @@ class EdgeHandleService : Service() {
             if (mySeq != requestSeq || panelRoot == null) return@launch
             when (res) {
                 is AssistResult.Ok -> {
-                    setResultContent(res.text, renderMarkdown)
+                    setResultContent(res.text, renderMarkdown, spokenLang, isOffline = false)
                     if (action == AssistAction.TRANSLATE) {
                         val src = pendingSourceTextForContext.orEmpty()
                         if (rememberAsIncoming) {
@@ -578,7 +714,21 @@ class EdgeHandleService : Service() {
                     }
                     afterOk?.invoke()
                 }
-                is AssistResult.Err -> setResultPlain(mapError(res.code))
+                is AssistResult.Err -> {
+                    val canFallback = action == AssistAction.TRANSLATE &&
+                        base.offlineFallback &&
+                        res.code in setOf("ERR_NETWORK", "ERR_TIMEOUT", "ERR_QUOTA", "ERR_SERVER")
+                    if (canFallback) {
+                        val off = tryOffline(allowDownload = false)
+                        if (mySeq != requestSeq || panelRoot == null) return@launch
+                        if (off is OfflineTranslator.Outcome.Ok) {
+                            setResultContent(off.text, false, spokenLang, isOffline = true)
+                            panelProgress?.visibility = View.GONE
+                            return@launch
+                        }
+                    }
+                    setResultPlain(mapError(res.code))
+                }
             }
             panelProgress?.visibility = View.GONE
         }
@@ -681,12 +831,17 @@ class EdgeHandleService : Service() {
 
     private fun dismissPanel() {
         requestSeq++
+        tts?.stop()
         panelRoot?.let { runCatching { wm.removeView(it) } }
         panelRoot = null
         panelCard = null
         panelInput = null
         panelResult = null
         panelResultScroll = null
+        panelResultBar = null
+        panelResultBadge = null
+        btnSpeakResult = null
+        btnOfflineToggle = null
         panelProgress = null
         btnExpand = null
         btnReply = null
@@ -705,6 +860,8 @@ class EdgeHandleService : Service() {
     override fun onDestroy() {
         dismissSelector()
         dismissPanel()
+        tts?.release()
+        tts = null
         handle?.let { v -> runCatching { wm.removeView(v) } }
         handle = null
         running = false

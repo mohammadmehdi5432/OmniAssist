@@ -26,9 +26,9 @@ sealed class AssistResult {
 
 class AssistApi(
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(22, TimeUnit.SECONDS)
+        .writeTimeout(12, TimeUnit.SECONDS)
         .build(),
     private val proxyUrl: String = SettingsStore.PROXY_URL,
 ) {
@@ -166,7 +166,7 @@ class AssistApi(
                 )
                 .put(
                     "generationConfig",
-                    JSONObject().put("temperature", 0.1),
+                    JSONObject().put("temperature", 0.25),
                 )
 
             val request = Request.Builder()

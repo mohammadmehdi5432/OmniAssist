@@ -51,6 +51,19 @@ object PromptBuilder {
         return "HARD GENDER RULE — referent is $label. $detail Do not change the output language because of gender."
     }
 
+    private fun toneInstruction(tone: String): String = when (tone.trim().lowercase()) {
+        "auto", "neutral" ->
+            "SMART TONE MIRROR — carefully read the sender's exact vibe and reproduce it in the target language. " +
+                "If playful/teasing/cheeky, make it playful/teasing. If dry/cold/blunt/short, keep it dry/cold/blunt. " +
+                "If warm/affectionate, keep it warm. If annoyed or sarcastic, keep that edge. If formal, keep it formal. " +
+                "Never flatten personality into polite robotic phrasing."
+        "casual" -> "casual, natural chat tone — like texting a friend quickly, not writing an email"
+        "friendly" -> "warm and friendly, still natural for messaging apps"
+        "formal" -> "polite and formal, suitable for work or strangers"
+        "flirty" -> "lightly playful / flirty without being crude"
+        else -> tone
+    }
+
     fun translate(
         text: String,
         sourceLang: String,
@@ -61,10 +74,11 @@ object PromptBuilder {
     ): Pair<String, String> {
         val guard = scriptGuard(targetLang)
         val genderLine = genderBlock(gender, targetLang)
+        val toneHint = toneInstruction(tone)
         val system = """
-You are a precise chat translator for messaging apps.
+You are a native-sounding chat translator for messaging apps (Telegram, WeChat, Tandem).
 
-Mission: translate ONE user message into exactly one target language. Nothing else.
+Mission: translate ONE user message into exactly one target language so it sounds like a real human texted it, NOT a translator tool.
 
 Non-negotiable:
 1) Output ONLY the translation — no quotes, labels, notes, or bilingual dumps.
@@ -73,15 +87,20 @@ Non-negotiable:
 4) Never copy the source language into the answer when target differs.
 5) Never switch into Chinese / Persian / English / Arabic unless that language IS the target.
 6) Context (if any) is background meaning only — never translate it, never match its language.
-7) Keep emoji and @mentions. Prefer natural chat. Tone: $tone.
-8) Never refuse ordinary friendly chat.
+7) Keep emoji and @mentions. Tone: $toneHint.
+8) Natural texting punctuation (anti-translator style):
+   - Do NOT put a trailing period (. or 。) at the end of a casual/short chat message unless the source text itself intentionally ends with one to sound cold, deadpan, or formal.
+   - Do NOT sprinkle unnecessary commas (, or ， or ،) inside short messages. Write naturally the way native speakers actually text.
+   - Keep ?, !, ..., and emojis when they match the vibe.
+   - Avoid stiff literal translationese.
+9) Never refuse ordinary friendly chat.
         """.trimIndent()
 
         val user = buildString {
             appendLine("Source language hint: $sourceLang")
             appendLine("TARGET LANGUAGE (mandatory, exclusive): $targetLang")
             appendLine(guard)
-            appendLine("Tone: $tone")
+            appendLine("Tone instruction: $toneHint")
             if (genderLine != null) {
                 appendLine()
                 appendLine(genderLine)
