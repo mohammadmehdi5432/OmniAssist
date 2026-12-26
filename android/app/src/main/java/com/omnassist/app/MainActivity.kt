@@ -286,10 +286,11 @@ class MainActivity : AppCompatActivity() {
                                                 add(initial.replyTargetLang)
                                                 add("Persian")
                                                 add("English")
-                                            }.distinct()
+                                                add("Chinese (Simplified)")
+                                            }.filter { OfflineTranslator.mlKitCode(it) != null }.distinct()
                                             var allOk = true
-                                            for (lang in toDownload) {
-                                                if (OfflineTranslator.mlKitCode(lang) == null) continue
+                                            toDownload.forEachIndexed { idx, lang ->
+                                                offlineStatus = "${getString(R.string.offline_downloading)} (${idx + 1}/${toDownload.size})"
                                                 val r = OfflineTranslator.downloadModel(lang)
                                                 if (r.isFailure) allOk = false
                                             }

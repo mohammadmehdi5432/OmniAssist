@@ -66,7 +66,7 @@ class TtsHelper(
         }
     }
 
-    fun toggle(text: String, lang: String, rate: Float = 0.95f) {
+    fun toggle(text: String, lang: String, rate: Float = 0.78f) {
         if (isSpeaking) {
             stop()
             return
@@ -101,6 +101,7 @@ class TtsHelper(
                 return
             }
         }
+        engine.setPitch(1.0f)
         engine.setSpeechRate(rate)
         val id = UUID.randomUUID().toString()
         setSpeaking(true)
