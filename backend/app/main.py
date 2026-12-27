@@ -72,6 +72,21 @@ _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 _PERSIAN_ARABIC_RE = re.compile(r"[\u0600-\u06ff]")
 
 
+def _strip_trailing_period(result: str, source_text: str) -> str:
+    """Remove a single robotic trailing period unless the source intentionally ended with one."""
+    out = result.strip()
+    src = (source_text or "").strip()
+    if not out:
+        return out
+    if src.endswith((".", "。")) and not src.endswith(".."):
+        return out
+    if out.endswith("...") or out.endswith("..") or out.endswith("…"):
+        return out
+    if out.endswith(".") or out.endswith("。"):
+        return out[:-1].rstrip()
+    return out
+
+
 def _has_wrong_script(result: str, target_lang: str) -> bool:
     t = (target_lang or "").lower()
     if "persian" in t or "farsi" in t or "فارسی" in (target_lang or ""):
@@ -145,6 +160,8 @@ async def assist(
                 result = retry_result
             elif retry_result:
                 result = retry_result
+        if body.action == "translate":
+            result = _strip_trailing_period(result, body.text)
     except GeminiError as exc:
         raise HTTPException(status_code=exc.status_code, detail=_friendly_detail(exc)) from exc
 
