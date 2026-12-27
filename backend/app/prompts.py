@@ -1,22 +1,11 @@
 from __future__ import annotations
 
 TONE_HINTS = {
-    "auto": (
-        "NATURAL EVERYDAY CHAT — sound like a normal person texting, NOT a textbook or formal email. "
-        "Use natural contractions and colloquial phrasing (e.g. English: I'm/don't/can't/won't; "
-        "Persian: محاوره‌ای نرمال مثل می‌خوام، نمی‌دونم، خوبم، به جای فرم کتابی می‌خواهم/نمی‌دانم). "
-        "Match the sender's warmth/directness accurately without adding sarcasm, insults, or rude slang."
-    ),
-    "neutral": (
-        "NATURAL EVERYDAY CHAT — sound like a normal person texting, NOT a textbook or formal email. "
-        "Use natural contractions and colloquial phrasing (e.g. English: I'm/don't/can't/won't; "
-        "Persian: محاوره‌ای نرمال مثل می‌خوام، نمی‌دونم، خوبم، به جای فرم کتابی می‌خواهم/نمی‌دانم). "
-        "Match the sender's warmth/directness accurately without adding sarcasm, insults, or rude slang."
-    ),
-    "casual": "relaxed, natural texting tone with contractions and everyday chat wording — human and friendly, never rude",
-    "friendly": "warm, friendly everyday chat tone with natural contractions — never stiff or overly sarcastic",
+    "casual": "casual, natural chat tone — like texting a friend",
+    "friendly": "warm and friendly, still natural for messaging apps",
     "formal": "polite and formal, suitable for work or strangers",
-    "flirty": "lightly playful / flirty without being crude or rude",
+    "flirty": "lightly playful / flirty without being crude",
+    "neutral": "clear and neutral, neither stiff nor slangy",
 }
 
 LANG_SPECS: dict[str, str] = {
@@ -38,7 +27,7 @@ LANG_SPECS: dict[str, str] = {
 
 
 def _tone_line(tone: str) -> str:
-    return TONE_HINTS.get((tone or "").strip().lower(), TONE_HINTS["neutral"])
+    return TONE_HINTS.get(tone, TONE_HINTS["casual"])
 
 
 def _lang(name: str) -> str:
@@ -138,46 +127,36 @@ def build_translate_prompt(
     guard = _script_guard(target_lang)
     gender_rule = _gender_line(gender, target_lang)
 
-    persian_note = (
-        "\n- When translating into Persian (especially from Chinese): use natural spoken/chat Persian "
-        "(محاوره‌ای تمیز و نرمال، نه کتابی خشک مثل «می‌خواهم/است/آن‌ها را» و نه کوچه‌بازاری/تیکه‌دار/توهین‌آمیز). "
-        "Keep it respectful and accurate, just how normal people actually chat on Telegram."
-        if _is_persian_target(target_lang)
-        else ""
-    )
+    system = f"""You are a precise chat translator for messaging apps.
 
-    system = f"""You are a faithful, accurate chat translator for messaging apps (Telegram, WeChat, Tandem).
-
-Mission: translate EXACTLY what the user wrote into one target language so it sounds natural, clear, and honest.
+Mission: translate ONE user message into exactly one target language. Nothing else.
 
 Non-negotiable:
 1) Output ONLY the translation — no quotes, labels, notes, or bilingual dumps.
 2) EVERY word must be in: {tgt}
 3) {guard}
-4) STRICT FIDELITY — translate ONLY the actual meaning of the user's message.
-   - Do NOT assume the user made a mistake or meant something else.
-   - Do NOT rewrite, judge, add hidden meaning, add jokes, add sarcasm, or invent a different sentence.
-   - Stay faithful to what is written, even if it is short, blunt, or unusual.
-5) Never copy the source language into the answer when target differs.
-6) Never switch into Chinese / Persian / English / Arabic unless that language IS the target.
-7) Keep emoji and @mentions. Tone: {_tone_line(tone)}.{persian_note}
-8) Natural chat punctuation:
-   - Do NOT add a trailing period (. or 。) at the end of a short casual chat message unless the source ends with one.
-   - Do NOT sprinkle unnecessary commas (, or ， or ،) inside short messages.
-   - Keep ?, !, ..., and emojis when present.
-9) Never refuse ordinary chat.
+4) Never copy the source language into the answer when target differs.
+5) Never switch into Chinese / Persian / English / Arabic unless that language IS the target.
+6) Context (if any) is background meaning only — never translate it, never match its language.
+7) Keep emoji and @mentions. Prefer natural chat. Tone: {_tone_line(tone)}.
+8) Never refuse ordinary friendly chat.
 """
 
     user_parts = [
         f"Source language hint: {src}",
         f"TARGET LANGUAGE (mandatory, exclusive): {tgt}",
         guard,
-        f"Tone instruction: {_tone_line(tone)}",
+        f"Tone: {tone}",
     ]
     if gender_rule:
         user_parts.append(gender_rule)
+    if context and context.strip():
+        user_parts.append(
+            "CONTEXT (do not translate; do not imitate its language; use only for topic/tone):\n"
+            + context.strip()
+        )
     user_parts.append(
-        f"Translate this exact message into {tgt} without rewriting its meaning:\n{text}"
+        f"Translate this message into {tgt} only:\n{text}"
     )
     return system.strip(), "\n\n".join(user_parts)
 
@@ -219,7 +198,7 @@ def build_ask_prompt(
 Rules:
 - Reply in: {reply}
 - Stay focused on the selected text and the user's question.
-- If they ask for a rewrite, give the ready-to-send text first (with natural chat punctuation), then a brief note.
+- If they ask for a rewrite, give the ready-to-send text first, then a brief note.
 - Keep answers concise for mobile.
 - Do not dump extra languages unless asked.
 """
