@@ -132,9 +132,8 @@ async def generate(
     client = _client(key)
     config = types.GenerateContentConfig(
         system_instruction=system,
-        # Low temperature keeps translations faithful to what the user actually wrote
-        # without inventing rewrites, sarcasm, or wrong-script drift.
-        temperature=0.15,
+        # Balanced temperature: faithful to meaning while still sounding natural with everyday contractions.
+        temperature=0.25,
     )
 
     last_status = 502

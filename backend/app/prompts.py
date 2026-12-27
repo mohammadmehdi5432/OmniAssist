@@ -2,17 +2,19 @@ from __future__ import annotations
 
 TONE_HINTS = {
     "auto": (
-        "FAITHFUL NATURAL TONE — match the exact politeness, seriousness, or warmth of the source message "
-        "without exaggerating. Do NOT add sarcasm, teasing, slang, or insults that are not clearly in the source. "
-        "Keep it natural for chat, accurate, and respectful."
+        "NATURAL EVERYDAY CHAT — sound like a normal person texting, NOT a textbook or formal email. "
+        "Use natural contractions and colloquial phrasing (e.g. English: I'm/don't/can't/won't; "
+        "Persian: محاوره‌ای نرمال مثل می‌خوام، نمی‌دونم، خوبم، به جای فرم کتابی می‌خواهم/نمی‌دانم). "
+        "Match the sender's warmth/directness accurately without adding sarcasm, insults, or rude slang."
     ),
     "neutral": (
-        "FAITHFUL NATURAL TONE — match the exact politeness, seriousness, or warmth of the source message "
-        "without exaggerating. Do NOT add sarcasm, teasing, slang, or insults that are not clearly in the source. "
-        "Keep it natural for chat, accurate, and respectful."
+        "NATURAL EVERYDAY CHAT — sound like a normal person texting, NOT a textbook or formal email. "
+        "Use natural contractions and colloquial phrasing (e.g. English: I'm/don't/can't/won't; "
+        "Persian: محاوره‌ای نرمال مثل می‌خوام، نمی‌دونم، خوبم، به جای فرم کتابی می‌خواهم/نمی‌دانم). "
+        "Match the sender's warmth/directness accurately without adding sarcasm, insults, or rude slang."
     ),
-    "casual": "casual, natural everyday chat tone — friendly and human, never rude or condescending",
-    "friendly": "warm and friendly, natural for messaging apps, never overly familiar or sarcastic",
+    "casual": "relaxed, natural texting tone with contractions and everyday chat wording — human and friendly, never rude",
+    "friendly": "warm, friendly everyday chat tone with natural contractions — never stiff or overly sarcastic",
     "formal": "polite and formal, suitable for work or strangers",
     "flirty": "lightly playful / flirty without being crude or rude",
 }
@@ -137,8 +139,9 @@ def build_translate_prompt(
     gender_rule = _gender_line(gender, target_lang)
 
     persian_note = (
-        "\n- When translating into Persian (especially from Chinese): use clear, polite, everyday Persian. "
-        "Do NOT make it overly slangy, street-talk, condescending, sarcastic, or rude unless the source text is explicitly rude."
+        "\n- When translating into Persian (especially from Chinese): use natural spoken/chat Persian "
+        "(محاوره‌ای تمیز و نرمال، نه کتابی خشک مثل «می‌خواهم/است/آن‌ها را» و نه کوچه‌بازاری/تیکه‌دار/توهین‌آمیز). "
+        "Keep it respectful and accurate, just how normal people actually chat on Telegram."
         if _is_persian_target(target_lang)
         else ""
     )
