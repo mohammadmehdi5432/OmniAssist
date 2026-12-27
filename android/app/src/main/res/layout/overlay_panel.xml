@@ -20,6 +20,13 @@
         android:paddingEnd="12dp"
         android:paddingBottom="16dp">
 
+        <View
+            android:layout_width="40dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_overlay_handle" />
+
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="36dp">
@@ -62,12 +69,6 @@
                 android:textAllCaps="false"
                 android:textColor="#1D4ED8"
                 android:textSize="11sp" />
-
-            <View
-                android:layout_width="40dp"
-                android:layout_height="4dp"
-                android:layout_centerInParent="true"
-                android:background="@drawable/bg_overlay_handle" />
 
             <ImageButton
                 android:id="@+id/btn_expand"

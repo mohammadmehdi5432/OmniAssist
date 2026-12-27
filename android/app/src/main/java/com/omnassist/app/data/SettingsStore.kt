@@ -29,7 +29,7 @@ data class AssistSettings(
     /** true = always translate on-device with ML Kit offline models. */
     val offlineMode: Boolean = false,
     /** true = fall back to downloaded offline model if online translation fails. */
-    val offlineFallback: Boolean = true,
+    val offlineFallback: Boolean = false,
     /** Language for the modal "→ Lang" outgoing button. */
     val replyTargetLang: String = "English",
     val lastContextOriginal: String = "",
@@ -64,7 +64,7 @@ class SettingsStore(context: Context) {
             edgeEnabled = prefs.getBoolean(KEY_EDGE_ENABLED, false),
             useProxy = prefs.getBoolean(KEY_USE_PROXY, true),
             offlineMode = prefs.getBoolean(KEY_OFFLINE_MODE, false),
-            offlineFallback = prefs.getBoolean(KEY_OFFLINE_FALLBACK, true),
+            offlineFallback = prefs.getBoolean(KEY_OFFLINE_FALLBACK, false),
             replyTargetLang = prefs.getString(KEY_REPLY_TARGET, "English") ?: "English",
             lastContextOriginal = prefs.getString(KEY_CTX_ORIG, "") ?: "",
             lastContextTranslation = prefs.getString(KEY_CTX_TRANS, "") ?: "",
