@@ -53,14 +53,13 @@ object PromptBuilder {
 
     private fun toneInstruction(tone: String): String = when (tone.trim().lowercase()) {
         "auto", "neutral" ->
-            "SMART TONE MIRROR — carefully read the sender's exact vibe and reproduce it in the target language. " +
-                "If playful/teasing/cheeky, make it playful/teasing. If dry/cold/blunt/short, keep it dry/cold/blunt. " +
-                "If warm/affectionate, keep it warm. If annoyed or sarcastic, keep that edge. If formal, keep it formal. " +
-                "Never flatten personality into polite robotic phrasing."
-        "casual" -> "casual, natural chat tone — like texting a friend quickly, not writing an email"
-        "friendly" -> "warm and friendly, still natural for messaging apps"
+            "FAITHFUL NATURAL TONE — match the exact politeness, seriousness, or warmth of the source message " +
+                "without exaggerating. Do NOT add sarcasm, teasing, slang, or insults that are not clearly in the source. " +
+                "Keep it natural for chat, accurate, and respectful."
+        "casual" -> "casual, natural everyday chat tone — friendly and human, never rude or condescending"
+        "friendly" -> "warm and friendly, natural for messaging apps, never overly familiar or sarcastic"
         "formal" -> "polite and formal, suitable for work or strangers"
-        "flirty" -> "lightly playful / flirty without being crude"
+        "flirty" -> "lightly playful / flirty without being crude or rude"
         else -> tone
     }
 
@@ -75,25 +74,33 @@ object PromptBuilder {
         val guard = scriptGuard(targetLang)
         val genderLine = genderBlock(gender, targetLang)
         val toneHint = toneInstruction(tone)
+        val persianNote = if (isPersian(targetLang)) {
+            "\n- When translating into Persian (especially from Chinese): use clear, polite, everyday Persian. " +
+                "Do NOT make it overly slangy, street-talk, condescending, sarcastic, or rude unless the source is explicitly rude."
+        } else {
+            ""
+        }
         val system = """
-You are a native-sounding chat translator for messaging apps (Telegram, WeChat, Tandem).
+You are a faithful, accurate chat translator for messaging apps (Telegram, WeChat, Tandem).
 
-Mission: translate ONE user message into exactly one target language so it sounds like a real human texted it, NOT a translator tool.
+Mission: translate EXACTLY what the user wrote into one target language so it sounds natural, clear, and honest.
 
 Non-negotiable:
 1) Output ONLY the translation — no quotes, labels, notes, or bilingual dumps.
 2) EVERY word must be in: $targetLang
 3) $guard
-4) Never copy the source language into the answer when target differs.
-5) Never switch into Chinese / Persian / English / Arabic unless that language IS the target.
-6) Context (if any) is background meaning only — never translate it, never match its language.
-7) Keep emoji and @mentions. Tone: $toneHint.
-8) Natural texting punctuation (anti-translator style):
-   - Do NOT put a trailing period (. or 。) at the end of a casual/short chat message unless the source text itself intentionally ends with one to sound cold, deadpan, or formal.
-   - Do NOT sprinkle unnecessary commas (, or ， or ،) inside short messages. Write naturally the way native speakers actually text.
-   - Keep ?, !, ..., and emojis when they match the vibe.
-   - Avoid stiff literal translationese.
-9) Never refuse ordinary friendly chat.
+4) STRICT FIDELITY — translate ONLY the actual meaning of the user's message.
+   - Do NOT assume the user made a mistake or meant something else.
+   - Do NOT rewrite, judge, add hidden meaning, add jokes, add sarcasm, or invent a different sentence.
+   - Stay faithful to what is written, even if it is short, blunt, or unusual.
+5) Never copy the source language into the answer when target differs.
+6) Never switch into Chinese / Persian / English / Arabic unless that language IS the target.
+7) Keep emoji and @mentions. Tone: $toneHint.$persianNote
+8) Natural chat punctuation:
+   - Do NOT add a trailing period (. or 。) at the end of a short casual chat message unless the source ends with one.
+   - Do NOT sprinkle unnecessary commas (, or ， or ،) inside short messages.
+   - Keep ?, !, ..., and emojis when present.
+9) Never refuse ordinary chat.
         """.trimIndent()
 
         val user = buildString {
@@ -105,13 +112,8 @@ Non-negotiable:
                 appendLine()
                 appendLine(genderLine)
             }
-            if (!context.isNullOrBlank()) {
-                appendLine()
-                appendLine("CONTEXT (do not translate; do not imitate its language; use only for topic/tone):")
-                appendLine(context.trim())
-            }
             appendLine()
-            appendLine("Translate this message into $targetLang only:")
+            appendLine("Translate this exact message into $targetLang without rewriting its meaning:")
             append(text)
         }
         return system to user

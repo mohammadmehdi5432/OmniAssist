@@ -151,13 +151,17 @@ class OmniAccessibilityService : AccessibilityService() {
     private fun captureTextBoxesInternal(): List<ScreenTextBox> {
         val myPkg = packageName
         val rawBoxes = mutableListOf<ScreenTextBox>()
+        val dm = resources.displayMetrics
+        val maxW = (dm.widthPixels * 0.98f).toInt()
+        val maxH = (dm.heightPixels * 0.85f).toInt()
 
+        // Prefer real application windows so status bar, keyboard, and overlays don't pollute boxes.
         windows?.forEach { window ->
-            if (window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return@forEach
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) return@forEach
             val root = window.root ?: return@forEach
             try {
                 if (root.packageName?.toString() == myPkg) return@forEach
-                collectTextBoxes(root, rawBoxes)
+                collectTextBoxes(root, rawBoxes, maxW, maxH)
             } finally {
                 root.recycle()
             }
@@ -168,7 +172,7 @@ class OmniAccessibilityService : AccessibilityService() {
             if (root != null) {
                 try {
                     if (root.packageName?.toString() != myPkg) {
-                        collectTextBoxes(root, rawBoxes)
+                        collectTextBoxes(root, rawBoxes, maxW, maxH)
                     }
                 } finally {
                     root.recycle()
@@ -191,14 +195,19 @@ class OmniAccessibilityService : AccessibilityService() {
         return deduped.sortedWith(compareBy({ it.rect.top }, { it.rect.left }))
     }
 
-    private fun collectTextBoxes(node: AccessibilityNodeInfo, out: MutableList<ScreenTextBox>) {
+    private fun collectTextBoxes(
+        node: AccessibilityNodeInfo,
+        out: MutableList<ScreenTextBox>,
+        maxW: Int,
+        maxH: Int,
+    ) {
         if (!node.isVisibleToUser) return
 
         val beforeCount = out.size
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
             try {
-                collectTextBoxes(child, out)
+                collectTextBoxes(child, out, maxW, maxH)
             } finally {
                 child.recycle()
             }
@@ -219,7 +228,9 @@ class OmniAccessibilityService : AccessibilityService() {
             if (cleaned.isNotBlank()) {
                 val rect = Rect()
                 node.getBoundsInScreen(rect)
-                if (rect.width() >= 12 && rect.height() >= 12 && rect.right > 0 && rect.bottom > 0) {
+                val validSize = rect.width() >= 12 && rect.height() >= 12 &&
+                    !(rect.width() >= maxW && rect.height() >= maxH)
+                if (validSize && rect.right > 0 && rect.bottom > 0) {
                     out.add(ScreenTextBox(rect, cleaned))
                 }
             }

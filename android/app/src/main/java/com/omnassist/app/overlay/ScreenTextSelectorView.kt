@@ -273,10 +273,13 @@ class ScreenTextSelectorView(
             getLocationOnScreen(screenLoc)
             val sx = (vx + screenLoc[0]).toInt()
             val sy = (vy + screenLoc[1]).toInt()
+            val pad = (8f * density).toInt()
             var bestIdx = -1
             var bestArea = Long.MAX_VALUE
             boxes.forEachIndexed { index, box ->
-                if (box.rect.contains(sx, sy)) {
+                val hit = sx >= box.rect.left - pad && sx <= box.rect.right + pad &&
+                    sy >= box.rect.top - pad && sy <= box.rect.bottom + pad
+                if (hit) {
                     val area = box.rect.width().toLong() * box.rect.height().toLong()
                     if (area < bestArea) {
                         bestArea = area

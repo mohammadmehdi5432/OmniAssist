@@ -620,18 +620,7 @@ class EdgeHandleService : Service() {
         val base = store.read()
         val settings = settingsOverride?.invoke(base) ?: base
         val spokenLang = if (action == AssistAction.EXPLAIN) settings.explainLang else settings.targetLang
-        val contextText = if (useContext && base.lastContextOriginal.isNotBlank()) {
-            buildString {
-                append("Incoming message:\n")
-                append(base.lastContextOriginal.trim())
-                if (base.lastContextTranslation.isNotBlank()) {
-                    append("\nMeaning (already translated, not an output example):\n")
-                    append(base.lastContextTranslation.trim())
-                }
-            }
-        } else {
-            null
-        }
+        val contextText: String? = null
         val gender = selectedGender
         pendingSourceTextForContext = t
         val mySeq = ++requestSeq
@@ -820,7 +809,7 @@ class EdgeHandleService : Service() {
                     handle?.visibility = View.VISIBLE
                     showPanel("")
                 }
-        }, 150L)
+        }, 260L)
     }
 
     private fun dismissSelector() {

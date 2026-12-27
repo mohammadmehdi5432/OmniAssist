@@ -241,7 +241,7 @@ private fun AssistPanelContent(
                     action = action,
                     text = inputText,
                     question = question.takeIf { action == AssistAction.ASK },
-                    context = settings.lastContextOriginal.takeIf { it.isNotBlank() },
+                    context = null,
                 )
             ) {
                 is AssistResult.Ok -> {

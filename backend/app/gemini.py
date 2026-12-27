@@ -132,9 +132,9 @@ async def generate(
     client = _client(key)
     config = types.GenerateContentConfig(
         system_instruction=system,
-        # Slightly warm temperature produces natural human chat instead of stiff textbook phrasing,
-        # while still honoring the strict script-lock instructions.
-        temperature=0.25,
+        # Low temperature keeps translations faithful to what the user actually wrote
+        # without inventing rewrites, sarcasm, or wrong-script drift.
+        temperature=0.15,
     )
 
     last_status = 502
