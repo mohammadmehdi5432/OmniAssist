@@ -71,19 +71,63 @@ async def health() -> dict[str, object]:
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 _PERSIAN_ARABIC_RE = re.compile(r"[\u0600-\u06ff]")
 
+_EN_CONTRACTIONS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\b(I) am\b", re.IGNORECASE), r"\1'm"),
+    (re.compile(r"\b(you|we|they) are\b", re.IGNORECASE), r"\1're"),
+    (re.compile(r"\b(do) not\b", re.IGNORECASE), r"\1n't"),
+    (re.compile(r"\b(does) not\b", re.IGNORECASE), r"\1n't"),
+    (re.compile(r"\b(did) not\b", re.IGNORECASE), r"\1n't"),
+    (re.compile(r"\b(can) ?not\b", re.IGNORECASE), r"\1't"),
+    (re.compile(r"\b(will) not\b", re.IGNORECASE), "won't"),
+    (re.compile(r"\b(would|should|could|is|are|was|were|have|has|had) not\b", re.IGNORECASE), r"\1n't"),
+    (re.compile(r"\b(I|you|we|they) have\b", re.IGNORECASE), r"\1've"),
+    (re.compile(r"\b(it|that|what|there|here|he|she) is\b", re.IGNORECASE), r"\1's"),
+    (re.compile(r"\b(I|you|we|they) will\b", re.IGNORECASE), r"\1'll"),
+]
+
+
+def _apply_english_contractions(text: str) -> str:
+    out = text
+    for pattern, repl in _EN_CONTRACTIONS:
+        def _sub(match: re.Match[str], r: str = repl) -> str:
+            res = match.expand(r)
+            first = match.group(0)[0]
+            if first.isupper() and res[0].islower():
+                return res[0].upper() + res[1:]
+            return res
+        out = pattern.sub(_sub, out)
+    return out
+
 
 def _strip_trailing_period(result: str, source_text: str) -> str:
-    """Remove a single robotic trailing period unless the source intentionally ended with one."""
+    """Remove single robotic trailing periods unless the source intentionally ended with one."""
     out = result.strip()
     src = (source_text or "").strip()
     if not out:
         return out
     if src.endswith((".", "。")) and not src.endswith(".."):
         return out
-    if out.endswith("...") or out.endswith("..") or out.endswith("…"):
+    lines = out.split("\n")
+    cleaned_lines: list[str] = []
+    for line in lines:
+        s = line.rstrip()
+        if s.endswith(("...", "..", "…")):
+            cleaned_lines.append(s)
+        elif s.endswith(".") or s.endswith("。"):
+            cleaned_lines.append(s[:-1].rstrip())
+        else:
+            cleaned_lines.append(line)
+    return "\n".join(cleaned_lines).strip()
+
+
+def _humanize_chat_output(result: str, *, source_text: str, target_lang: str, tone: str) -> str:
+    """Apply lightweight, safe chat cleanup without changing meaning."""
+    out = result.strip()
+    if (tone or "").strip().lower() == "formal":
         return out
-    if out.endswith(".") or out.endswith("。"):
-        return out[:-1].rstrip()
+    if (target_lang or "").strip().lower().startswith("english"):
+        out = _apply_english_contractions(out)
+    out = _strip_trailing_period(out, source_text)
     return out
 
 
@@ -161,7 +205,12 @@ async def assist(
             elif retry_result:
                 result = retry_result
         if body.action == "translate":
-            result = _strip_trailing_period(result, body.text)
+            result = _humanize_chat_output(
+                result,
+                source_text=body.text,
+                target_lang=body.target_lang,
+                tone=body.tone,
+            )
     except GeminiError as exc:
         raise HTTPException(status_code=exc.status_code, detail=_friendly_detail(exc)) from exc
 

@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 TONE_HINTS = {
-    "casual": "casual, natural chat tone — like texting a friend",
-    "friendly": "warm and friendly, still natural for messaging apps",
+    "casual": "casual, natural chat tone — like texting a friend (use contractions like I'm/don't/can't)",
+    "friendly": "warm and friendly, natural for messaging apps (use contractions)",
     "formal": "polite and formal, suitable for work or strangers",
     "flirty": "lightly playful / flirty without being crude",
-    "neutral": "clear and neutral, neither stiff nor slangy",
+    "neutral": "natural everyday texting tone — use contractions (I'm, don't, can't) and skip textbook commas/periods",
 }
 
 LANG_SPECS: dict[str, str] = {
